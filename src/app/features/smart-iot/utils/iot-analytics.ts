@@ -409,7 +409,14 @@ export interface LightSession {
  * Convierte los cambios de estado (1 encendidas, 0 apagadas) en sesiones encendido -> apagado.
  * El firmware envia una lectura por cambio; las repetidas (p. ej. tras reiniciar) se ignoran.
  */
-export function lightSessions(deviceCode: string, points: ReadingPoint[], from: Date, to: Date): LightSession[] {
+/**
+ * Sesiones encendido/apagado a partir de cambios de estado (1/0).
+ * `offMeansOnBefore`: si el primer dato del periodo es "apagado", estaba encendido desde antes.
+ * Vale para las luces (el nodo solo reporta cambios), no para los aspersores, que tambien
+ * reportan su estado al conectarse.
+ */
+export function lightSessions(deviceCode: string, points: ReadingPoint[], from: Date, to: Date,
+                              offMeansOnBefore = true): LightSession[] {
   const sorted = [...points].sort((a, b) => a.t.localeCompare(b.t));
   const sessions: LightSession[] = [];
   let openAt: string | null = null;
@@ -424,7 +431,7 @@ export function lightSessions(deviceCode: string, points: ReadingPoint[], from: 
       startedBefore = false;
     } else {
       // Primer dato del periodo es "apagado": estaban encendidas desde antes
-      const start = openAt ?? (state === null ? from.toISOString() : null);
+      const start = openAt ?? (state === null && offMeansOnBefore ? from.toISOString() : null);
       if (start) {
         sessions.push({
           deviceCode,

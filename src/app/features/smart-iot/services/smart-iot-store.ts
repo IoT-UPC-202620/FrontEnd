@@ -206,7 +206,7 @@ this.iot.getReadingsBetween(device.deviceCode, magnitude, from, to, '1h').pipe(
   readonly episodes = computed(() => alertEpisodes(this.alerts()));
 
   /** Sesiones encendido/apagado de todo el edificio (cada pagina filtra por zona si hace falta). */
-  private sessionsOf(source: Record<string, ReadingPoint[]>): LightSession[] {
+  private sessionsOf(source: Record<string, ReadingPoint[]>, offMeansOnBefore: boolean): LightSession[] {
     const data = this.data();
     if (!data) return [];
     const devices = this.deviceByCode();
@@ -216,12 +216,12 @@ this.iot.getReadingsBetween(device.deviceCode, magnitude, from, to, '1h').pipe(
         const device = devices.get(code);
         const lastSeen = device?.lastSeenAt ? new Date(device.lastSeenAt) : null;
         const end = device && device.status !== 'ACTIVE' && lastSeen && lastSeen < data.to ? lastSeen : data.to;
-        return lightSessions(code, points, data.from, end);
+        return lightSessions(code, points, data.from, end, offMeansOnBefore);
       })
       .sort((a, b) => b.on.localeCompare(a.on));
   }
 
-  readonly allLightSessions = computed<LightSession[]>(() => this.sessionsOf(this.data()?.light ?? {}));
+  readonly allLightSessions = computed<LightSession[]>(() => this.sessionsOf(this.data()?.light ?? {}, true));
 
   readonly lightSessions = computed(() => this.inScope(this.allLightSessions()));
 
@@ -229,7 +229,7 @@ this.iot.getReadingsBetween(device.deviceCode, magnitude, from, to, '1h').pipe(
   readonly anyLighting = computed(() => this.allDevices().some(device => device.hasLighting));
 
   /** Riegos: cada sesion va de que el aspersor se activa (1) a que se detiene (0). */
-  readonly allSprinklerSessions = computed<LightSession[]>(() => this.sessionsOf(this.data()?.sprinkler ?? {}));
+  readonly allSprinklerSessions = computed<LightSession[]>(() => this.sessionsOf(this.data()?.sprinkler ?? {}, false));
   readonly sprinklerSessions = computed(() => this.inScope(this.allSprinklerSessions()));
   readonly irrigationDevices = computed(() => this.scopeDevices().filter(device => device.hasIrrigation));
   readonly anyIrrigation = computed(() => this.allDevices().some(device => device.hasIrrigation));
