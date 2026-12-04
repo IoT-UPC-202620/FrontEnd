@@ -1,55 +1,116 @@
-<section class="records-page">
-  <a class="back-link" routerLink="/app/smart-iot">
-    <span class="material-icons-outlined">arrow_back</span>
-    Volver a SmartIOT
-  </a>
-
-  <div class="page-header">
-    <div>
-      <h1>Riego automático <span class="demo-tag">Demo</span></h1>
-      <p>Registro de regadores activados para el cuidado de las plantas del residencial.</p>
+<section class="iot-page">
+  <app-iot-page-shell heading="Riego automático" active="irrigation" [zoneFilter]="false" [periodFilter]="false" [demo]="true"
+                      subtitle="Actividad de los regadores en las áreas verdes del residencial.">
+    <div filters class="chips" role="group" aria-label="Zona de riego">
+      <button type="button" class="chip" [class.active]="!zone()" (click)="selectZone(null)">Todas las áreas</button>
+      @for (item of zones(); track item) {
+        <button type="button" class="chip" [class.active]="zone() === item" (click)="selectZone(item)">{{ item }}</button>
+      }
     </div>
-    <div class="total-chip">Total: {{ events.length }}</div>
-  </div>
+    @if (range()) { <span filters class="chip static">{{ rangeLabel() }}</span> }
+  </app-iot-page-shell>
 
   <div class="demo-banner">
-    Datos de demostración. Los registros y usuarios son ficticios; no representan actividad real.
+    <span class="material-icons-outlined" aria-hidden="true">info</span>
+    <p><strong>Datos de demostración.</strong> El backend todavía no registra regadores: estas activaciones son ficticias y no se filtran por el periodo ni por las zonas del registro.</p>
   </div>
 
-  @if (errorMessage) {
-    <div class="error-banner">{{ errorMessage }}</div>
-  }
-
-  @if (isLoading) {
-    <div class="state-card">Cargando activaciones de riego...</div>
+  @if (!store.data()) {
+    <div class="skeleton-grid" aria-busy="true">@for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }</div>
   } @else {
-    <div class="table-card">
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Regador activado</th>
-              <th>Zona</th>
-              <th>Fecha</th>
-              <th>Hora</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (event of events; track event.id) {
-              <tr>
-                <td><strong>{{ event.sprinkler }}</strong></td>
-                <td>{{ event.zone }}</td>
-                <td>{{ formatDate(event.occurredAt) }}</td>
-                <td>{{ formatTime(event.occurredAt) }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4" class="empty-cell">No hay activaciones registradas.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+    <section class="kpi-grid">
+      <article class="kpi">
+        <span class="kpi-label">Activaciones</span>
+        <strong class="kpi-value">{{ events().length }}</strong>
+        <span class="kpi-foot">Total {{ zone() ? 'en el área' : 'en el residencial' }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Promedio diario</span>
+        <strong class="kpi-value">{{ f.fmt(stats()?.mean ?? null) }}</strong>
+        <span class="kpi-foot">activaciones por día ({{ series().length }} días)</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Mínimo / máximo</span>
+        <strong class="kpi-value">{{ stats()?.min ?? '—' }} / {{ stats()?.max ?? '—' }}</strong>
+        <span class="kpi-foot">activaciones por día</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Consumo estimado</span>
+        @if (liters() !== null) {
+          <strong class="kpi-value">{{ f.fmt(liters(), 0) }}<small> L</small></strong>
+          <span class="kpi-foot">{{ f.fmt(estimate().liters, 0) }} L por activación</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ingresa los litros por activación abajo</span>
+        }
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Costo estimado</span>
+        @if (cost() !== null) {
+          <strong class="kpi-value">S/ {{ f.fmt(cost(), 2) }}</strong>
+          <span class="kpi-foot">S/ {{ f.fmt(estimate().tariff, 2) }} por m³</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ingresa los litros y la tarifa abajo</span>
+        }
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Activaciones por día <span class="demo-tag">Demo</span></h3>
+          <p class="muted">{{ zone() ?? 'Todas las áreas' }} · en color intenso, los días con más activaciones.</p>
+        </div>
       </div>
-    </div>
+      @if (events().length) {
+        <app-iot-daily-bars [buckets]="series()" unit="Activaciones" label="Activaciones de riego por día" />
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">water_drop</span><p>Sin activaciones.</p></div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Historial · {{ zone() ?? 'Todas las áreas' }} <span class="demo-tag">Demo</span></h3></div>
+      </div>
+      @if (events().length) {
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Regador activado</th><th>Zona</th><th>Fecha</th><th>Hora</th><th class="num">Agua est.</th></tr></thead>
+            <tbody>
+              @for (event of events(); track event.id) {
+                <tr>
+                  <td><strong>{{ event.sprinkler }}</strong></td>
+                  <td>{{ event.zone }}</td>
+                  <td class="nowrap">{{ f.date(event.occurredAt) }}</td>
+                  <td class="nowrap">{{ f.time(event.occurredAt) }}</td>
+                  <td class="num">{{ estimate().liters ? f.fmt(estimate().liters, 0) + ' L' : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="table-foot">{{ events().length }} registros de demostración</p>
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">history</span><p>No hay activaciones registradas.</p></div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Estimación de consumo</h3><p class="muted">Se calcula con los valores que ingreses. Se guarda en este navegador.</p></div>
+      </div>
+      <div class="estimator">
+        <label>Litros por activación
+          <input type="number" min="0" step="1" inputmode="decimal" [value]="estimate().liters ?? ''" (change)="setEstimate('liters', $event)" />
+        </label>
+        <label>Tarifa (S/ por m³)
+          <input type="number" min="0" step="0.01" inputmode="decimal" [value]="estimate().tariff ?? ''" (change)="setEstimate('tariff', $event)" />
+        </label>
+      </div>
+    </section>
+
+    <div class="estimate-note">Agua estimada: activaciones × litros por activación ingresados. Costo: m³ × tarifa ingresada.</div>
   }
 </section>
