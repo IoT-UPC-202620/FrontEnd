@@ -56,7 +56,8 @@ export class SmartIotDashboard implements OnInit {
       devices: devices.length,
       switchOns: sessions.filter(s => !s.startedBefore).length,
       minutes: sessions.reduce((sum, s) => sum + s.minutes, 0),
-      onNow: devices.filter(d => d.lightOn === true).length
+      onNow: devices.filter(d => d.lightOn === true && d.status === 'ACTIVE').length,
+      online: devices.filter(d => d.status === 'ACTIVE').length
     };
   });
 

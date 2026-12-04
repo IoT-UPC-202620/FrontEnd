@@ -194,8 +194,15 @@ export class SmartIotStore {
   readonly allLightSessions = computed<LightSession[]>(() => {
     const data = this.data();
     if (!data) return [];
+    const devices = this.deviceByCode();
     return Object.entries(data.light)
-      .flatMap(([code, points]) => lightSessions(code, points, data.from, data.to))
+      .flatMap(([code, points]) => {
+        // Sin conexion: no se sabe si las luces siguen encendidas; la sesion abierta se corta en la ultima conexion
+        const device = devices.get(code);
+        const lastSeen = device?.lastSeenAt ? new Date(device.lastSeenAt) : null;
+        const end = device && device.status !== 'ACTIVE' && lastSeen && lastSeen < data.to ? lastSeen : data.to;
+        return lightSessions(code, points, data.from, end);
+      })
       .sort((a, b) => b.on.localeCompare(a.on));
   });
 

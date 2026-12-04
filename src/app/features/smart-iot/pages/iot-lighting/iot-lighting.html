@@ -83,6 +83,7 @@
                     <span class="material-icons-outlined">{{ item.device.lightOn ? 'lightbulb' : 'lightbulb_outline' }}</span>
                     {{ item.device.lightOn ? 'Encendidas' : 'Apagadas' }}
                   </span>
+                  @if (item.device.status !== 'ACTIVE') { <span class="cell-sub">último estado conocido; el sensor está sin conexión</span> }
                 </td>
                 <td class="muted nowrap">{{ f.ago(item.device.lightAt) }}</td>
                 <td class="num">{{ item.switchOns }}</td>
@@ -109,7 +110,9 @@
                   <td class="nowrap">{{ f.date(row.session.on) }}</td>
                   <td class="nowrap">{{ row.session.startedBefore ? 'Antes del periodo' : f.time(row.session.on) }}</td>
                   <td class="nowrap">
-                    @if (row.session.off) { {{ f.time(row.session.off) }} } @else { <span class="light-state on">Sigue encendida</span> }
+                    @if (row.session.off) { {{ f.time(row.session.off) }} }
+                    @else if (store.deviceByCode().get(row.session.deviceCode)?.status === 'ACTIVE') { <span class="light-state on">Sigue encendida</span> }
+                    @else { <span class="muted">Sin dato (sensor desconectado)</span> }
                   </td>
                   <td class="num">{{ f.duration(row.session.minutes) }}</td>
                   <td>{{ row.zone }}</td>

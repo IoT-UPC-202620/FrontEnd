@@ -2,11 +2,13 @@ FROM node:20-alpine AS build
 
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm ci
+# El repo usa pnpm (pnpm-lock.yaml); npm ci falla sin package-lock.json
+COPY package.json pnpm-lock.yaml ./
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@9 --activate && pnpm install --frozen-lockfile
 
 COPY . .
-RUN npm run build -- --configuration production && \
+RUN npx ng build --configuration production && \
     mkdir -p /app/nginx-html && \
     if [ -f dist/Edifika/browser/index.html ]; then \
       cp -r dist/Edifika/browser/. /app/nginx-html/; \
@@ -20,7 +22,9 @@ RUN npm run build -- --configuration production && \
 
 FROM nginx:1.27-alpine
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# URL del ApiGateway al que nginx reenvia /api/ (se sobreescribe con la variable de entorno del despliegue)
+ENV API_GATEWAY_URL=http://localhost:8080
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/nginx-html/ /usr/share/nginx/html/
 
 EXPOSE 10000
