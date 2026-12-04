@@ -1,58 +1,232 @@
-<section class="records-page">
-  <a class="back-link" routerLink="/app/smart-iot">
-    <span class="material-icons-outlined">arrow_back</span>
-    Volver a SmartIOT
-  </a>
+<section class="iot-page">
+  <app-iot-page-shell heading="Control de accesos" active="access"
+                      subtitle="Cerradura inteligente: intentos denegados, su razón y en qué puerta ocurrieron.">
+    <a actions class="btn-primary" routerLink="/app/smart-iot/cards">
+      <span class="material-icons-outlined">credit_card</span>Gestionar tarjetas de acceso
+    </a>
+  </app-iot-page-shell>
 
-  <div class="page-header">
-    <div>
-      <h1>Control de accesos</h1>
-      <p>Intentos de acceso denegados registrados por las cerraduras inteligentes (IoT-Access).</p>
-      <a class="cards-link" routerLink="/app/smart-iot/cards">
-        Gestionar tarjetas de acceso
-        <span class="material-icons-outlined">arrow_forward</span>
-      </a>
-    </div>
-    <div class="total-chip">Total: {{ events.length }}</div>
-  </div>
-
-
-  @if (errorMessage) {
-    <div class="error-banner">{{ errorMessage }}</div>
-  }
-
-  @if (isLoading) {
-    <div class="state-card">Cargando intentos denegados...</div>
+  @if (!store.data()) {
+    <div class="skeleton-grid" aria-busy="true">@for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }</div>
   } @else {
-    <div class="table-card">
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Usuario</th>
-              <th>Razón</th>
-              <th>Puerta</th>
-              <th>Fecha</th>
-              <th>Hora</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (event of events; track event.id) {
-              <tr>
-                <td>{{ event.user }}</td>
-                <td><span class="danger-text">{{ event.reason }}</span></td>
-                <td>{{ event.device }}</td>
-                <td>{{ formatDate(event.occurredAt) }}</td>
-                <td>{{ formatTime(event.occurredAt) }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="empty-cell">No hay accesos denegados registrados.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+    <section class="kpi-grid">
+      <article class="kpi">
+        <span class="kpi-label">Intentos denegados</span>
+        <strong class="kpi-value">{{ f.fmt(access().denied, 0) }}</strong>
+        <span class="kpi-foot">
+          @if (deniedChange() !== null) {
+            <span class="delta" [class.bad]="deniedChange()! > 0" [class.good]="deniedChange()! < 0">{{ f.signedPercent(deniedChange()) }}</span>
+            vs. periodo anterior ({{ previous().denied }})
+          } @else { Total {{ store.selectedZone() ? 'en la zona' : 'en el edificio' }} }
+        </span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Promedio por {{ unit() }}</span>
+        <strong class="kpi-value">{{ f.fmt(deniedStats()?.mean ?? null) }}</strong>
+        <span class="kpi-foot">denegados por {{ unit() }} ({{ deniedSeries().length }} {{ hourly() ? 'horas' : 'días' }})</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Máximo por {{ unit() }}</span>
+        <strong class="kpi-value">{{ deniedStats()?.max ?? '—' }}</strong>
+        <span class="kpi-foot">
+          @if (peakBuckets().length) {
+            {{ bucketLabel(peakBuckets()[0].start) }}@if (peakBuckets().length > 1) { y {{ peakBuckets().length - 1 }} más }
+          } @else { Sin denegados en el periodo }
+        </span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Tasa de denegación</span>
+        <strong class="kpi-value">{{ f.percent(access().denialRate, 1) }}</strong>
+        <span class="kpi-foot">
+          de {{ access().total }} intentos
+          @if (denialRateChange() !== null) {
+            · <span class="delta" [class.bad]="denialRateChange()! > 0" [class.good]="denialRateChange()! < 0">{{ f.signedPoints(denialRateChange()) }}</span>
+          }
+        </span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Accesos concedidos</span>
+        <strong class="kpi-value">{{ f.fmt(access().granted, 0) }}</strong>
+        <span class="kpi-foot">{{ doorStats().length }} {{ doorStats().length === 1 ? 'puerta con actividad' : 'puertas con actividad' }}</span>
+      </article>
+    </section>
+
+    @if (store.attemptsTruncated() || store.unknownAttemptDevices().length) {
+      <div class="banner info">
+        <span class="material-icons-outlined">info</span>
+        <span>
+          @if (store.attemptsTruncated()) {
+            El backend devuelve como máximo {{ attemptLimit }} intentos por consulta: las cifras cubren los {{ attemptLimit }} más recientes del periodo.
+          }
+          @if (store.unknownAttemptDevices().length) {
+            Hay intentos de dispositivos que ya no están en el registro ({{ store.unknownAttemptDevices().join(', ') }}): solo cuentan en «Todo el edificio».
+          }
+        </span>
       </div>
+    }
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Denegados por {{ unit() }}</h3>
+          <p class="muted">{{ store.selectedZone()?.label ?? 'Todo el edificio' }} · en color intenso, {{ hourly() ? 'las horas' : 'los días' }} con más rechazos.</p>
+        </div>
+      </div>
+      @if (access().denied) {
+        <app-iot-daily-bars [buckets]="deniedSeries()" [hourly]="hourly()" unit="Denegados" label="Intentos denegados por día" />
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">verified_user</span><p>No hubo accesos denegados en el periodo.</p></div>
+      }
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head">
+          <div><h3>Motivos de denegación</h3><p class="muted">Por qué se rechazaron los intentos.</p></div>
+        </div>
+        @if (deniedReasons().length) {
+          <ul class="hbars">
+            @for (reason of deniedReasons(); track reason.key) {
+              <li>
+                <span class="hbar-label">{{ reason.label }}</span>
+                <span class="hbar-track"><span class="hbar" [style.width.%]="(reason.count / maxReason()) * 100"></span></span>
+                <span class="hbar-value">{{ reason.count }} <small>{{ f.percent(reason.share) }}</small></span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-state small"><span class="material-icons-outlined">verified_user</span><p>No hubo accesos denegados.</p></div>
+        }
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>¿Cuándo ocurren?</h3>
+            <p class="muted">
+              @if (peak(); as p) {
+                Pico: <strong>{{ f.dayName(p.day) }} de {{ f.pad(p.hour) }}:00 a {{ f.pad(p.hour) }}:59</strong> ({{ p.value }})
+              } @else { Día de la semana × hora del día. }
+            </p>
+          </div>
+          <div class="segmented small" role="group" aria-label="Qué intentos">
+            <button type="button" [class.active]="heatmapMode() === 'denied'" (click)="heatmapMode.set('denied')">Denegados</button>
+            <button type="button" [class.active]="heatmapMode() === 'all'" (click)="heatmapMode.set('all')">Todos</button>
+          </div>
+        </div>
+        <app-iot-heatmap [matrix]="heatmap()" [unit]="heatmapMode() === 'denied' ? 'denegados' : 'intentos'" label="Intentos por día de la semana y hora" />
+      </section>
     </div>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Concedidos y denegados por {{ unit() }}</h3><p class="muted">Todo el tráfico de las puertas en el periodo.</p></div>
+      </div>
+      @if (access().total) {
+        <app-iot-access-timeline-chart [buckets]="timeline()" [hourly]="hourly()" />
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">lock_clock</span><p>Sin intentos de acceso en el periodo.</p></div>
+      }
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head">
+          <div><h3>Tarjetas con más rechazos</h3><p class="muted">UID enmascarado por el backend.</p></div>
+          <a class="link" routerLink="/app/smart-iot/cards">Gestionar tarjetas</a>
+        </div>
+        @if (topCards().length) {
+          <table class="table">
+            <thead><tr><th>Tarjeta</th><th class="num">Rechazos</th><th>Último motivo</th><th>Último</th></tr></thead>
+            <tbody>
+              @for (card of topCards(); track card.card) {
+                <tr>
+                  <td class="mono">{{ card.card }}</td>
+                  <td class="num"><strong>{{ card.denied }}</strong></td>
+                  <td>{{ f.reasonLabel(card.lastReason) }}</td>
+                  <td class="muted nowrap">{{ f.ago(card.lastAt) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="empty-state small"><span class="material-icons-outlined">credit_card</span><p>Ninguna tarjeta fue rechazada.</p></div>
+        }
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div><h3>Actividad por puerta</h3><p class="muted">Intentos y tasa de denegación de cada lector.</p></div>
+        </div>
+        @if (doorStats().length) {
+          <table class="table">
+            <thead><tr><th>Puerta</th><th class="num">Intentos</th><th class="num">Denegados</th><th class="num">Tasa</th></tr></thead>
+            <tbody>
+              @for (door of doorStats(); track door.code) {
+                <tr>
+                  <td>
+                    <span class="cell-title">{{ door.name }}</span>
+                    <span class="cell-sub mono">{{ door.code }}@if (!store.selectedZone() && door.location) { · {{ door.location }} }</span>
+                  </td>
+                  <td class="num">{{ door.total }}</td>
+                  <td class="num">{{ door.denied }}</td>
+                  <td class="num"><span class="rate"><span class="rate-bar" [style.width.%]="(door.denialRate ?? 0) * 100"></span></span>{{ f.percent(door.denialRate) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="empty-state small"><span class="material-icons-outlined">door_front</span><p>Sin actividad de puertas en el periodo.</p></div>
+        }
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Registro · {{ store.selectedZone()?.label ?? 'Todo el edificio' }}</h3>
+          <p class="muted">Cada intento con su usuario, razón, puerta, fecha y hora.</p>
+        </div>
+        <div class="segmented small" role="group" aria-label="Qué intentos">
+          <button type="button" [class.active]="logMode() === 'denied'" (click)="setLogMode('denied')">Denegados</button>
+          <button type="button" [class.active]="logMode() === 'all'" (click)="setLogMode('all')">Todos</button>
+        </div>
+      </div>
+      @if (logRows().length) {
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Usuario</th><th>Razón</th><th>Puerta</th><th>Fecha</th><th>Hora</th><th>Estado</th></tr></thead>
+            <tbody>
+              @for (row of visibleLog(); track row.attempt.id) {
+                <tr>
+                  <td>
+                    <span class="cell-title">{{ row.user ?? 'Sin titular' }}</span>
+                    <span class="cell-sub mono">{{ row.attempt.rfidUidMasked ?? 'Sin tarjeta' }}</span>
+                  </td>
+                  <td>{{ f.reasonLabel(row.attempt.reason) }}</td>
+                  <td><span class="cell-title">{{ row.door }}</span>@if (row.zone) { <span class="cell-sub">{{ row.zone }}</span> }</td>
+                  <td class="nowrap">{{ f.date(row.attempt.occurredAt) }}</td>
+                  <td class="nowrap">{{ f.time(row.attempt.occurredAt) }}</td>
+                  <td>
+                    <span class="result" [class.denied]="row.attempt.result === 'DENIED'">
+                      <span class="material-icons-outlined">{{ row.attempt.result === 'DENIED' ? 'block' : 'lock_open' }}</span>
+                      {{ row.attempt.result === 'DENIED' ? 'Denegado' : 'Concedido' }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="table-foot">
+          Últimos {{ visibleLog().length }} de {{ logRows().length }} registros
+          @if (visibleLog().length < logRows().length) { · <button type="button" class="link" (click)="showMore()">Ver más</button> }
+        </p>
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">history</span><p>Sin intentos {{ logMode() === 'denied' ? 'denegados ' : '' }}en el periodo.</p></div>
+      }
+    </section>
+
+    <p class="sources">Fuentes: IoT-Access (/access/attempts, /iot/devices) e IAM (/users) para el nombre del titular.</p>
   }
 </section>

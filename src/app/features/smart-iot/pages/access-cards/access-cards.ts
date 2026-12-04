@@ -1,6 +1,6 @@
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { IotPageShell } from '../../components/iot-page-shell';
 import { Subject, Subscription, interval, takeUntil } from 'rxjs';
 
 import { User } from '../../../users/model/user.model';
@@ -22,7 +22,7 @@ type PendingConfirmAction = 'LOST' | 'REVOKED';
 @Component({
   selector: 'app-access-cards',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, IotPageShell],
   providers: [DatePipe],
   templateUrl: './access-cards.html',
   styleUrl: './access-cards.css'
