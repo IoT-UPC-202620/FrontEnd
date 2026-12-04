@@ -22,6 +22,8 @@ interface ZoneCard {
   doors: number;
   climate: number;
   lighting: number;
+  irrigation: number;
+  activations: number;
 }
 
 /**
@@ -62,8 +64,15 @@ export class SmartIotDashboard implements OnInit {
   });
 
   readonly irrigation = computed(() => {
-    const events = this.store.data()?.irrigation ?? [];
-    return { activations: events.length, sprinklers: new Set(events.map(e => e.sprinkler)).size };
+    const sessions = this.store.sprinklerSessions();
+    const devices = this.store.irrigationDevices();
+    return {
+      devices: devices.length,
+      activations: sessions.filter(s => !s.startedBefore).length,
+      minutes: sessions.reduce((sum, s) => sum + s.minutes, 0),
+      wateringNow: devices.filter(d => d.sprinklerOn === true && d.status === 'ACTIVE').length,
+      online: devices.filter(d => d.status === 'ACTIVE').length
+    };
   });
 
   readonly access = computed(() => summarizeAccess(this.store.attempts()));
@@ -85,10 +94,12 @@ export class SmartIotDashboard implements OnInit {
     if (!data) return [];
     const episodes = this.store.allEpisodes();
     const sessions = this.store.allLightSessions();
+    const watering = this.store.allSprinklerSessions();
     return this.store.zones().map(zone => {
       const codes = new Set(zone.devices.map(d => d.deviceCode));
       const summary = summarizeAccess(data.attempts.filter(a => codes.has(a.deviceCode)));
       const zoneSessions = sessions.filter(s => codes.has(s.deviceCode));
+      const zoneWatering = watering.filter(s => codes.has(s.deviceCode));
       const temps = zone.devices.map(d => d.temperature).filter((v): v is number => v !== null);
       return {
         zone,
@@ -103,7 +114,9 @@ export class SmartIotDashboard implements OnInit {
         temperature: temps.length ? temps.reduce((a, b) => a + b, 0) / temps.length : null,
         doors: zone.devices.filter(d => d.deviceType.toUpperCase() === 'DOOR').length,
         climate: zone.devices.filter(d => d.measuresClimate).length,
-        lighting: zone.devices.filter(d => d.hasLighting).length
+        lighting: zone.devices.filter(d => d.hasLighting).length,
+        irrigation: zone.devices.filter(d => d.hasIrrigation).length,
+        activations: zoneWatering.filter(s => !s.startedBefore).length
       };
     });
   });

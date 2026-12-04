@@ -33,6 +33,13 @@ export interface ZoneDevice {
   /** Ultimo estado reportado de las luces: true encendidas, false apagadas, null sin dato */
   lightOn: boolean | null;
   lightAt: string | null;
+  /** Nodo de riego: humedad del suelo (SOIL_MOISTURE) y/o aspersor (SPRINKLER) */
+  hasIrrigation: boolean;
+  /** Ultimo estado reportado del aspersor: true regando, false detenido, null sin dato */
+  sprinklerOn: boolean | null;
+  sprinklerAt: string | null;
+  soilMoisture: number | null;
+  soilAt: string | null;
 }
 
 export interface Zone {
@@ -81,6 +88,8 @@ function merge(registry: IotDeviceInfo | null, telemetry: TelemetryDevice | unde
   const temperature = latest('TEMPERATURE');
   const humidity = latest('HUMIDITY');
   const light = latest('LIGHT');
+  const sprinkler = latest('SPRINKLER');
+  const soil = latest('SOIL_MOISTURE');
   const capabilities = registry?.capabilities.map(c => c.toUpperCase()) ?? [];
   const readingAt = [temperature?.capturedAt, humidity?.capturedAt].filter((v): v is string => !!v).sort().pop() ?? null;
 
@@ -102,7 +111,13 @@ function merge(registry: IotDeviceInfo | null, telemetry: TelemetryDevice | unde
       capabilities.includes('TEMPERATURE') || capabilities.includes('HUMIDITY') || !!temperature || !!humidity,
     hasLighting: !!light,
     lightOn: light ? light.value >= 0.5 : null,
-    lightAt: light?.capturedAt ?? null
+    lightAt: light?.capturedAt ?? null,
+    hasIrrigation: (registry?.deviceType ?? '').toUpperCase() === 'IRRIGATION' || capabilities.includes('SPRINKLER')
+      || capabilities.includes('SOIL_MOISTURE') || !!sprinkler || !!soil,
+    sprinklerOn: sprinkler ? sprinkler.value >= 0.5 : null,
+    sprinklerAt: sprinkler?.capturedAt ?? null,
+    soilMoisture: soil?.value ?? null,
+    soilAt: soil?.capturedAt ?? null
   };
 }
 

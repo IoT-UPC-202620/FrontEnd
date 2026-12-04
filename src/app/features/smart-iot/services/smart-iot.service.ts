@@ -130,12 +130,17 @@ export class SmartIotService {
    * admite como maximo 24 h por consulta, asi que se pide por tramos de 24 h y se juntan.
    */
   getLightReadings(deviceCode: string, from: Date, to: Date): Observable<ReadingPoint[]> {
+    return this.getStateReadings(deviceCode, 'LIGHT', from, to);
+  }
+
+  /** Cambios de estado (1/0) sin agregar, pedidos en ventanas de 24 h (limite del bucket raw). */
+  getStateReadings(deviceCode: string, magnitude: TelemetryMagnitude, from: Date, to: Date): Observable<ReadingPoint[]> {
     const windows: Array<[Date, Date]> = [];
     for (let start = from.getTime(); start < to.getTime(); start += 24 * 3600_000) {
       windows.push([new Date(start), new Date(Math.min(start + 24 * 3600_000, to.getTime()))]);
     }
     if (!windows.length) return of([]);
-    return forkJoin(windows.map(([a, b]) => this.getReadingsBetween(deviceCode, 'LIGHT', a, b, 'raw'))).pipe(
+    return forkJoin(windows.map(([a, b]) => this.getReadingsBetween(deviceCode, magnitude, a, b, 'raw'))).pipe(
       map(series => series.flatMap(item => item?.points ?? []))
     );
   }

@@ -45,7 +45,7 @@ export interface TelemetryAlert {
 // ---- Agregado en feature/local-setup: panel "Telemetria en vivo" de /app/smart-iot ----
 
 /** LIGHT: estado de las luces de presencia (1 encendidas, 0 apagadas), una lectura por cambio. */
-export type TelemetryMagnitude = 'TEMPERATURE' | 'HUMIDITY' | 'LIGHT';
+export type TelemetryMagnitude = 'TEMPERATURE' | 'HUMIDITY' | 'LIGHT' | 'SOIL_MOISTURE' | 'SPRINKLER';
 
 /** Mismo recurso que DeviceTelemetry (GET /telemetry/devices). */
 export type TelemetryDevice = DeviceTelemetry;

@@ -9,7 +9,6 @@ import {
   TelemetryDevice,
   TelemetryMagnitude
 } from '../model/telemetry.model';
-import { IrrigationEvent } from '../model/smart-iot.model';
 import { SmartIotService } from './smart-iot.service';
 import {
   LightSession,
@@ -34,13 +33,13 @@ export interface SmartIotSnapshot {
   attempts: AccessAttempt[];
   previousAttempts: AccessAttempt[];
   alerts: TelemetryAlert[];
-  /** Series horarias de temperatura y humedad por dispositivo */
+  /** Series horarias de temperatura, humedad y humedad del suelo por dispositivo */
   readings: Record<string, DeviceReadings>;
   /** Cambios de estado de las luces (LIGHT, sin agregar) por dispositivo */
   light: Record<string, ReadingPoint[]>;
   userNames: Record<number, string>;
-  /** Riego automatico: datos de demostracion (el backend no modela regadores) */
-  irrigation: IrrigationEvent[];
+  /** Cambios de estado de los aspersores (SPRINKLER, sin agregar) por dispositivo */
+  sprinkler: Record<string, ReadingPoint[]>;
   from: Date;
   to: Date;
   previousFrom: Date;
@@ -102,17 +101,19 @@ export class SmartIotStore {
       attempts: soft(this.iot.getAccessAttemptsBetween(from, to, ATTEMPT_LIMIT), [] as AccessAttempt[], 'intentos de acceso'),
       previousAttempts: soft(this.iot.getAccessAttemptsBetween(previousFrom, from, ATTEMPT_LIMIT), [] as AccessAttempt[], 'intentos del periodo anterior'),
       alerts: soft(this.iot.getAllAlerts(), [] as TelemetryAlert[], 'alertas de telemetría'),
-      userNames: this.iot.getUserNames().pipe(catchError(() => of({} as Record<number, string>))),
-      irrigation: this.iot.getIrrigationEvents().pipe(catchError(() => of([] as IrrigationEvent[])))
+      userNames: this.iot.getUserNames().pipe(catchError(() => of({} as Record<number, string>)))
     }).subscribe(base => {
       const devices = buildZones(base.registry, base.telemetry).flatMap(zone => zone.devices);
 
-      const climate = devices.filter(device => device.measuresClimate).flatMap(device =>
-        (['TEMPERATURE', 'HUMIDITY'] as TelemetryMagnitude[]).map(magnitude =>
-          this.iot.getReadingsBetween(device.deviceCode, magnitude, from, to, '1h').pipe(
-            map(series => ({ code: device.deviceCode, magnitude, points: series?.points ?? [] })),
-            catchError(() => of({ code: device.deviceCode, magnitude, points: [] as ReadingPoint[] }))
-          )
+      const hourlySeries = devices.flatMap(device => [
+        ...(device.measuresClimate ? (['TEMPERATURE', 'HUMIDITY'] as TelemetryMagnitude[]) : []),
+        ...(device.hasIrrigation ? (['SOIL_MOISTURE'] as TelemetryMagnitude[]) : [])
+      ].map(magnitude => ({ device, magnitude })));
+      const climate = hourlySeries.map(({ device, magnitude }) =>
+        
+this.iot.getReadingsBetween(device.deviceCode, magnitude, from, to, '1h').pipe(
+          map(series => ({ code: device.deviceCode, magnitude, points: series?.points ?? [] })),
+          catchError(() => of({ code: device.deviceCode, magnitude, points: [] as ReadingPoint[] }))
         )
       );
       const lights = devices.filter(device => device.hasLighting).map(device =>
@@ -126,22 +127,36 @@ export class SmartIotStore {
         )
       );
 
+      const sprinklers = devices.filter(device => device.hasIrrigation).map(device =>
+        this.iot.getStateReadings(device.deviceCode, 'SPRINKLER', from, to).pipe(
+          map(points => ({ code: device.deviceCode, points })),
+          catchError(error => {
+            console.error('SmartIOT: estados de los aspersores', error);
+            if (!failures.includes('estados de los aspersores')) failures.push('estados de los aspersores');
+            return of({ code: device.deviceCode, points: [] as ReadingPoint[] });
+          })
+        )
+      );
+
       forkJoin({
         climate: climate.length ? forkJoin(climate) : of([]),
-        lights: lights.length ? forkJoin(lights) : of([])
-      }).subscribe(({ climate: series, lights: lightSeries }) => {
+        lights: lights.length ? forkJoin(lights) : of([]),
+        sprinklers: sprinklers.length ? forkJoin(sprinklers) : of([])
+      }).subscribe(({ climate: series, lights: lightSeries, sprinklers: sprinklerSeries }) => {
         const readings: Record<string, DeviceReadings> = {};
         for (const item of series) {
           (readings[item.code] ??= {})[item.magnitude] = item.points;
         }
         const light: Record<string, ReadingPoint[]> = {};
         for (const item of lightSeries) light[item.code] = item.points;
+        const sprinkler: Record<string, ReadingPoint[]> = {};
+        for (const item of sprinklerSeries) sprinkler[item.code] = item.points;
 
         if (failures.length >= 5) {
           this.fatalError.set('No se pudo conectar con los servicios IoT. Verifica que el ApiGateway, IoT-Access e IoT-Telemetry estén en ejecución.');
         }
         this.data.set({
-          ...base, period, readings, light, from, to, previousFrom, loadedAt: new Date(), failures: [...failures]
+          ...base, period, readings, light, sprinkler, from, to, previousFrom, loadedAt: new Date(), failures: [...failures]
         });
         this.loading.set(false);
       });
@@ -190,26 +205,34 @@ export class SmartIotStore {
   readonly allEpisodes = computed(() => alertEpisodes(this.data()?.alerts ?? []));
   readonly episodes = computed(() => alertEpisodes(this.alerts()));
 
-  /** Sesiones de luces de todo el edificio (cada pagina filtra por zona si hace falta). */
-  readonly allLightSessions = computed<LightSession[]>(() => {
+  /** Sesiones encendido/apagado de todo el edificio (cada pagina filtra por zona si hace falta). */
+  private sessionsOf(source: Record<string, ReadingPoint[]>): LightSession[] {
     const data = this.data();
     if (!data) return [];
     const devices = this.deviceByCode();
-    return Object.entries(data.light)
+    return Object.entries(source)
       .flatMap(([code, points]) => {
-        // Sin conexion: no se sabe si las luces siguen encendidas; la sesion abierta se corta en la ultima conexion
+        // Sin conexion: no se sabe si sigue encendido; la sesion abierta se corta en la ultima conexion
         const device = devices.get(code);
         const lastSeen = device?.lastSeenAt ? new Date(device.lastSeenAt) : null;
         const end = device && device.status !== 'ACTIVE' && lastSeen && lastSeen < data.to ? lastSeen : data.to;
         return lightSessions(code, points, data.from, end);
       })
       .sort((a, b) => b.on.localeCompare(a.on));
-  });
+  }
+
+  readonly allLightSessions = computed<LightSession[]>(() => this.sessionsOf(this.data()?.light ?? {}));
 
   readonly lightSessions = computed(() => this.inScope(this.allLightSessions()));
 
   readonly lightingDevices = computed(() => this.scopeDevices().filter(device => device.hasLighting));
   readonly anyLighting = computed(() => this.allDevices().some(device => device.hasLighting));
+
+  /** Riegos: cada sesion va de que el aspersor se activa (1) a que se detiene (0). */
+  readonly allSprinklerSessions = computed<LightSession[]>(() => this.sessionsOf(this.data()?.sprinkler ?? {}));
+  readonly sprinklerSessions = computed(() => this.inScope(this.allSprinklerSessions()));
+  readonly irrigationDevices = computed(() => this.scopeDevices().filter(device => device.hasIrrigation));
+  readonly anyIrrigation = computed(() => this.allDevices().some(device => device.hasIrrigation));
 
   userName(userId: number | null): string | null {
     if (userId == null) return null;
