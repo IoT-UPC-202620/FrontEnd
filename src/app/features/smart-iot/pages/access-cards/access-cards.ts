@@ -5,6 +5,8 @@ import { Subject, Subscription, interval, takeUntil } from 'rxjs';
 
 import { User } from '../../../users/model/user.model';
 import { UsersService } from '../../../users/services/users.service';
+import { Building } from '../../../../features/buildings/model/building.model';
+import { BuildingsService } from '../../../../features/buildings/services/buildings.service';
 import { UserUnitsService } from '../../../../features/buildings/services/user-units.service';
 import {
   AccessCredential,
@@ -29,11 +31,13 @@ type PendingConfirmAction = 'LOST' | 'REVOKED';
 })
 export class TarjetaAccessCards implements OnInit, OnDestroy {
   private readonly accessCardsService = inject(AccessCardsService);
+  private readonly buildingsService = inject(BuildingsService);
   private readonly usersService = inject(UsersService);
   private readonly userUnitsService = inject(UserUnitsService);
   private readonly datePipe = inject(DatePipe);
 
-  readonly buildingId = this.accessCardsService.getBuildingId();
+  buildings: Building[] = [];
+  buildingId = this.accessCardsService.getBuildingId();
 
   credentials: AccessCredential[] = [];
   usersById = new Map<number, User>();
@@ -67,8 +71,48 @@ export class TarjetaAccessCards implements OnInit, OnDestroy {
   private countdownSubscription: Subscription | null = null;
 
   ngOnInit(): void {
+    this.resolveBuildingAndLoad();
+  }
+
+  private resolveBuildingAndLoad(): void {
+    this.buildingsService.getAll().subscribe({
+      next: buildings => {
+        this.buildings = (buildings ?? []).filter(b => this.idOfBuilding(b) != null);
+        const firstId = this.buildings.length > 0 ? this.idOfBuilding(this.buildings[0]) : null;
+        if (firstId != null && !this.buildings.some(b => this.idOfBuilding(b) === this.buildingId)) {
+          this.buildingId = firstId;
+        }
+        this.loadCredentials();
+        this.loadReaders();
+      },
+      error: error => {
+        console.error('Error cargando edificios:', error);
+        this.loadCredentials();
+        this.loadReaders();
+      }
+    });
+  }
+
+  idOfBuilding(building: Building): number | null {
+    return building.idBuilding ?? building.id ?? null;
+  }
+
+  onSelectBuilding(event: Event): void {
+    const value = Number((event.target as HTMLSelectElement).value);
+    if (Number.isNaN(value) || value === this.buildingId) {
+      return;
+    }
+    this.buildingId = value;
+    this.credentialsLoaded = false;
+    this.readersLoaded = false;
+    this.openActionsId = null;
+    this.pendingConfirm = null;
     this.loadCredentials();
     this.loadReaders();
+  }
+
+  get activeBuildingName(): string {
+    return this.buildings.find(b => this.idOfBuilding(b) === this.buildingId)?.name ?? '';
   }
 
   ngOnDestroy(): void {
