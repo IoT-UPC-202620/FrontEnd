@@ -7,7 +7,19 @@
   <div class="page-header">
     <div>
       <h1>Tarjetas de acceso</h1>
-      <p>Tarjetas RFID registradas en el edificio: titular, estado y registro en un lector.</p>
+      <p>
+        Tarjetas RFID registradas en {{ activeBuildingName ? activeBuildingName : 'el edificio' }}: titular, estado y registro en un lector.
+      </p>
+      @if (buildings.length > 1) {
+        <label class="select-field" style="margin-top: 8px; max-width: 280px;">
+          <span>Edificio</span>
+          <select [value]="buildingId" (change)="onSelectBuilding($event)">
+            @for (building of buildings; track idOfBuilding(building)) {
+              <option [value]="idOfBuilding(building)">{{ building.name }}</option>
+            }
+          </select>
+        </label>
+      }
     </div>
     <div class="total-chip">Total: {{ credentials.length }}</div>
   </div>
