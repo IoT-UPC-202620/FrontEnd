@@ -22,7 +22,9 @@
           <strong class="kpi-value">{{ f.fmt(lighting().switchOns, 0) }}</strong>
           <span class="kpi-foot">
             Encendidos · {{ f.duration(lighting().minutes) }} con luz ·
-            {{ lighting().onNow }} de {{ lighting().devices }} {{ lighting().devices === 1 ? 'sensor' : 'sensores' }} con luces encendidas ahora
+            @if (lighting().online) {
+              {{ lighting().onNow }} de {{ lighting().online }} {{ lighting().online === 1 ? 'sensor en línea' : 'sensores en línea' }} con luces encendidas ahora
+            } @else { {{ lighting().devices === 1 ? 'el sensor está' : 'los sensores están' }} sin conexión }
           </span>
         } @else {
           <strong class="kpi-value muted-value">—</strong>
@@ -145,7 +147,7 @@
             </span>
             <span class="device-foot">
               {{ item.device.location || 'Sin ubicación' }}
-              @if (item.device.lightOn !== null) { · luces {{ item.device.lightOn ? 'encendidas' : 'apagadas' }} }
+              @if (item.device.lightOn !== null) { · {{ item.device.status === 'ACTIVE' ? 'luces' : 'últimas luces' }} {{ item.device.lightOn ? 'encendidas' : 'apagadas' }} }
               @if (item.openAlerts) { · <b class="hot">{{ item.openAlerts }} {{ item.openAlerts === 1 ? 'alerta' : 'alertas' }}</b> }
             </span>
           </a>
