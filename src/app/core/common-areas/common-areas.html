@@ -226,6 +226,19 @@
         }
       </div>
 
+      @if (doorDevices.length > 0) {
+        <div z-field class="mb-4">
+          <label z-field-label for="edit-door">IoT Door (ESP32)</label>
+          <z-select id="edit-door" formControlName="doorDeviceId" zPlaceholder="No door">
+            <z-select-item zValue="">No door</z-select-item>
+            @for (door of doorDevices; track door.id) {
+              <z-select-item [zValue]="'' + door.id">{{ door.name }}{{ door.location ? ' - ' + door.location : '' }}</z-select-item>
+            }
+          </z-select>
+          <p class="mt-1 text-xs text-muted-foreground">Reservations for this area also book the door, so the resident's card opens it during the reserved slot.</p>
+        </div>
+      }
+
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
         @let editType = editForm.controls.type;
         @let editTypeInvalid = editType.invalid && editType.touched;

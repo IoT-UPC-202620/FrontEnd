@@ -1,55 +1,156 @@
-<section class="records-page">
-  <a class="back-link" routerLink="/app/smart-iot">
-    <span class="material-icons-outlined">arrow_back</span>
-    Volver a SmartIOT
-  </a>
+<section class="iot-page">
+  <app-iot-page-shell heading="Iluminaria" active="lighting"
+                      subtitle="Luces encendidas por el sensor de presencia en las zonas comunes." />
 
-  <div class="page-header">
-    <div>
-      <h1>Iluminaria <span class="demo-tag">Demo</span></h1>
-      <p>Registro de luces encendidas por los sensores de las zonas comunes.</p>
-    </div>
-    <div class="total-chip">Total: {{ events.length }}</div>
-  </div>
-
-  <div class="demo-banner">
-    Datos de demostración. Los registros y usuarios son ficticios; no representan actividad real.
-  </div>
-
-  @if (errorMessage) {
-    <div class="error-banner">{{ errorMessage }}</div>
-  }
-
-  @if (isLoading) {
-    <div class="state-card">Cargando activaciones de luminarias...</div>
+  @if (!store.data()) {
+    <div class="skeleton-grid" aria-busy="true">@for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }</div>
+  } @else if (!store.lightingDevices().length) {
+    <section class="card">
+      <div class="empty-state">
+        <span class="material-icons-outlined">lightbulb</span>
+        <p><strong>Ningún dispositivo {{ store.selectedZone() ? 'de ' + store.selectedZone()!.label + ' ' : '' }}ha reportado el estado de sus luces.</strong></p>
+        <p>El nodo ESP32 (firmware v0.7.0 o superior) envía un registro cada vez que el sensor de presencia enciende o apaga las luces.</p>
+      </div>
+    </section>
   } @else {
-    <div class="table-card">
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Hora</th>
-              <th>Zona</th>
-              <th>Número de foco encendido</th>
-            </tr>
-          </thead>
+    <section class="kpi-grid">
+      <article class="kpi">
+        <span class="kpi-label">Encendidos</span>
+        <strong class="kpi-value">{{ f.fmt(stats()?.total ?? 0, 0) }}</strong>
+        <span class="kpi-foot">Total {{ store.selectedZone() ? 'en la zona' : 'en el edificio' }} · {{ f.duration(totalMinutes()) }} con luz</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Promedio por {{ unit() }}</span>
+        <strong class="kpi-value">{{ f.fmt(stats()?.mean ?? null) }}</strong>
+        <span class="kpi-foot">encendidos por {{ unit() }} · duración media {{ f.duration(meanMinutes()) }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Mínimo / máximo</span>
+        <strong class="kpi-value">{{ stats()?.min ?? '—' }} / {{ stats()?.max ?? '—' }}</strong>
+        <span class="kpi-foot">encendidos por {{ unit() }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Consumo estimado</span>
+        @if (kwh() !== null) {
+          <strong class="kpi-value">{{ f.fmt(kwh(), 2) }}<small> kWh</small></strong>
+          <span class="kpi-foot">{{ f.fmt(estimate().watts, 0) }} W × horas con luz</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ingresa la potencia de la luminaria abajo</span>
+        }
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Costo estimado</span>
+        @if (cost() !== null) {
+          <strong class="kpi-value">{{ money(cost()) }}</strong>
+          <span class="kpi-foot">S/ {{ f.fmt(estimate().tariff, 2) }} por kWh</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ingresa la potencia y la tarifa abajo</span>
+        }
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Encendidos por {{ unit() }}</h3>
+          <p class="muted">{{ store.selectedZone()?.label ?? 'Todo el edificio' }} · en color intenso, {{ hourly() ? 'las horas' : 'los días' }} con más encendidos.</p>
+        </div>
+      </div>
+      @if (stats()?.total) {
+        <app-iot-daily-bars [buckets]="series()" [hourly]="hourly()" unit="Encendidos" label="Encendidos de luces por día" />
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">lightbulb</span>
+          <p>El sensor no encendió las luces en el periodo{{ sessions().length ? ' (estaban encendidas desde antes)' : '' }}.</p></div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Sensores de presencia</h3><p class="muted">Estado actual de las luces según el último registro de cada sensor.</p></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Sensor</th><th>Zona</th><th>Luces ahora</th><th>Desde</th><th class="num">Encendidos</th><th class="num">Tiempo con luz</th><th>Conexión</th></tr></thead>
           <tbody>
-            @for (event of events; track event.id) {
+            @for (item of devices(); track item.device.deviceCode) {
               <tr>
-                <td>{{ formatDate(event.occurredAt) }}</td>
-                <td>{{ formatTime(event.occurredAt) }}</td>
-                <td>{{ event.zone }}</td>
-                <td><strong>{{ event.device }}</strong></td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4" class="empty-cell">No hay activaciones registradas.</td>
+                <td><span class="cell-title">{{ item.device.name }}</span><span class="cell-sub mono">{{ item.device.deviceCode }}</span></td>
+                <td>{{ item.device.location || 'Sin ubicación' }}</td>
+                <td>
+                  <span class="light-state" [class.on]="item.device.lightOn" [class.off]="!item.device.lightOn">
+                    <span class="material-icons-outlined">{{ item.device.lightOn ? 'lightbulb' : 'lightbulb_outline' }}</span>
+                    {{ item.device.lightOn ? 'Encendidas' : 'Apagadas' }}
+                  </span>
+                  @if (item.device.status !== 'ACTIVE') { <span class="cell-sub">último estado conocido; el sensor está sin conexión</span> }
+                </td>
+                <td class="muted nowrap">{{ f.ago(item.device.lightAt) }}</td>
+                <td class="num">{{ item.switchOns }}</td>
+                <td class="num">{{ f.duration(item.minutes) }}</td>
+                <td><span class="status" [attr.data-status]="item.device.status"><i></i>{{ f.statusLabel(item.device.status) }}</span></td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Historial · {{ store.selectedZone()?.label ?? 'Todo el edificio' }}</h3><p class="muted">Cada encendido con su apagado y duración.</p></div>
+      </div>
+      @if (rows().length) {
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Fecha</th><th>Encendido</th><th>Apagado</th><th class="num">Duración</th><th>Zona</th><th>Sensor</th><th class="num">Energía est.</th></tr></thead>
+            <tbody>
+              @for (row of visibleRows(); track row.session.deviceCode + row.session.on) {
+                <tr>
+                  <td class="nowrap">{{ f.date(row.session.on) }}</td>
+                  <td class="nowrap">{{ row.session.startedBefore ? 'Antes del periodo' : f.time(row.session.on) }}</td>
+                  <td class="nowrap">
+                    @if (row.session.off) { {{ f.time(row.session.off) }} }
+                    @else if (store.deviceByCode().get(row.session.deviceCode)?.status === 'ACTIVE') { <span class="light-state on">Sigue encendida</span> }
+                    @else { <span class="muted">Sin dato (sensor desconectado)</span> }
+                  </td>
+                  <td class="num">{{ f.duration(row.session.minutes) }}</td>
+                  <td>{{ row.zone }}</td>
+                  <td>{{ row.device }}</td>
+                  <td class="num">{{ row.kwh !== null ? f.fmt(row.kwh, 3) + ' kWh' : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="table-foot">
+          Últimos {{ visibleRows().length }} de {{ rows().length }} registros
+          @if (visibleRows().length < rows().length) { · <button type="button" class="link" (click)="showMore()">Ver más</button> }
+        </p>
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">history</span><p>Sin cambios de estado de las luces en el periodo.</p></div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Estimación de consumo</h3>
+          <p class="muted">El dispositivo no mide energía: el consumo se estima con la potencia que ingreses. Se guarda en este navegador.</p>
+        </div>
+      </div>
+      <div class="estimator">
+        <label>Potencia de la luminaria (W)
+          <input type="number" min="0" step="1" inputmode="decimal" [value]="estimate().watts ?? ''" (change)="setEstimate('watts', $event)" placeholder="p. ej. 18" />
+        </label>
+        <label>Tarifa (S/ por kWh)
+          <input type="number" min="0" step="0.01" inputmode="decimal" [value]="estimate().tariff ?? ''" (change)="setEstimate('tariff', $event)" placeholder="p. ej. 0,75" />
+        </label>
+      </div>
+    </section>
+
+    <div class="estimate-note">
+      Energía estimada: horas con luz × potencia ingresada. Costo: energía × tarifa ingresada. Los encendidos, apagados y duraciones son registros reales del sensor.
     </div>
   }
 </section>

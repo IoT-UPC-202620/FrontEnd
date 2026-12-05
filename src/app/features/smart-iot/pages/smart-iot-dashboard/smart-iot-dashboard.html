@@ -1,83 +1,228 @@
 <section class="iot-page">
-  <div class="page-header">
-    <span class="eyebrow">SISTEMA IoT</span>
-    <h1>SmartIOT</h1>
-    <p>
-      Consulta la actividad de los sistemas inteligentes de tu residencial.
-      Iluminación, accesos y riego en un solo lugar.
-    </p>
-  </div>
+  <app-iot-page-shell heading="SmartIOT" subtitle="Monitorea la iluminación, el riego y los accesos de tu residencial."
+                      active="summary" [back]="false" [zoneFilter]="false" />
 
-  <app-telemetry-live-panel />
-
-  <div class="demo-banner">
-    <span class="material-icons-outlined">info</span>
-    <p>Telemetría y control de accesos usan datos reales del backend. Iluminaria y riego automático (marcados <strong>Demo</strong>) siguen con datos ficticios.</p>
-  </div>
-
-  @if (errorMessage) {
-    <div class="error-banner">{{ errorMessage }}</div>
-  }
-
-  @if (isLoading) {
-    <div class="state-card">Cargando registros SmartIOT...</div>
+  @if (!store.data()) {
+    <div class="skeleton-grid" aria-busy="true">
+      @for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }
+    </div>
   } @else {
-    <div class="section-header">
-      <h2>Sistemas inteligentes</h2>
-      @if (activityRange) {
-        <span class="activity-range">Accesos denegados · {{ activityRange }}</span>
+    <!-- ═══ Resumen del edificio ═══ -->
+    <div class="section-head">
+      <h2>Resumen {{ store.selectedZone() ? 'de ' + store.selectedZone()!.label : 'del edificio' }}</h2>
+      @if (store.selectedZone()) {
+        <button type="button" class="link" (click)="store.selectZone(null)">Ver todo el edificio</button>
       }
     </div>
 
-    <div class="system-grid">
-      @for (card of cards; track card.type) {
-        <article class="system-card">
-          <div class="system-icon">
-            <span class="material-icons-outlined">{{ card.icon }}</span>
+    <div class="system-kpis">
+      <a class="kpi system-kpi" routerLink="/app/smart-iot/lighting">
+        <span class="kpi-label"><span class="material-icons-outlined">lightbulb</span>Iluminaria</span>
+        @if (lighting().devices) {
+          <strong class="kpi-value">{{ f.fmt(lighting().switchOns, 0) }}</strong>
+          <span class="kpi-foot">
+            Encendidos · {{ f.duration(lighting().minutes) }} con luz ·
+            @if (lighting().online) {
+              {{ lighting().onNow }} de {{ lighting().online }} {{ lighting().online === 1 ? 'sensor en línea' : 'sensores en línea' }} con luces encendidas ahora
+            } @else { {{ lighting().devices === 1 ? 'el sensor está' : 'los sensores están' }} sin conexión }
+          </span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ningún dispositivo {{ store.selectedZone() ? 'de esta zona ' : '' }}ha reportado el estado de sus luces.</span>
+        }
+        <span class="kpi-go">Ver detalle <span class="material-icons-outlined">arrow_forward</span></span>
+      </a>
+
+      <a class="kpi system-kpi" routerLink="/app/smart-iot/irrigation">
+        <span class="kpi-label"><span class="material-icons-outlined">water_drop</span>Riego automático</span>
+        @if (irrigation().devices) {
+          <strong class="kpi-value">{{ f.fmt(irrigation().activations, 0) }}</strong>
+          <span class="kpi-foot">
+            Activaciones · {{ f.duration(irrigation().minutes) }} regando ·
+            @if (irrigation().online) {
+              {{ irrigation().wateringNow }} de {{ irrigation().online }} {{ irrigation().online === 1 ? 'aspersor en línea' : 'aspersores en línea' }} regando ahora
+            } @else { {{ irrigation().devices === 1 ? 'el nodo está' : 'los nodos están' }} sin conexión }
+          </span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ningún nodo de riego {{ store.selectedZone() ? 'de esta zona ' : '' }}ha enviado datos.</span>
+        }
+        <span class="kpi-go">Ver detalle <span class="material-icons-outlined">arrow_forward</span></span>
+      </a>
+
+      <a class="kpi system-kpi" routerLink="/app/smart-iot/access-control">
+        <span class="kpi-label"><span class="material-icons-outlined">lock</span>Control de accesos</span>
+        <strong class="kpi-value">{{ f.fmt(access().denied, 0) }}</strong>
+        <span class="kpi-foot">
+          Intentos denegados · {{ deniedZones() }} {{ deniedZones() === 1 ? 'zona' : 'zonas' }} ·
+          {{ f.percent(access().denialRate, 1) }} de {{ access().total }} intentos
+        </span>
+        <span class="kpi-go">Ver detalle <span class="material-icons-outlined">arrow_forward</span></span>
+      </a>
+    </div>
+
+    <!-- ═══ Croquis del edificio ═══ -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Croquis del edificio</h2>
+          <p class="muted">Selecciona una zona para ver solo sus datos. Las zonas salen de la <em>ubicación</em> registrada en cada dispositivo.</p>
+        </div>
+      </div>
+
+      @if (!store.zones().length) {
+        <div class="empty-state"><span class="material-icons-outlined">sensors_off</span><p>No hay dispositivos IoT registrados.</p></div>
+      } @else {
+        <div class="croquis">
+          <div class="plan">
+            <div class="plan-grid">
+              @for (card of zoneCards(); track card.zone.key) {
+                <button type="button" class="room" [class.selected]="store.selectedZoneKey() === card.zone.key"
+                        [attr.aria-pressed]="store.selectedZoneKey() === card.zone.key" (click)="store.selectZone(card.zone.key)">
+                  @if (store.selectedZoneKey() === card.zone.key) {
+                    <span class="room-check material-icons-outlined" aria-hidden="true">check_circle</span>
+                  }
+                  <span class="room-name">{{ card.zone.label }}</span>
+                  <span class="room-icons">
+                    @if (card.lighting) { <span class="material-icons-outlined" title="Iluminaria">lightbulb</span> }
+                    @if (card.irrigation) { <span class="material-icons-outlined" title="Riego automático">water_drop</span> }
+                    @if (card.doors) { <span class="material-icons-outlined" title="Control de accesos">door_front</span> }
+                    @if (card.climate) { <span class="material-icons-outlined" title="Clima">thermostat</span> }
+                  </span>
+                  <span class="health" [class.ok]="card.online === card.total" [class.bad]="card.online < card.total">
+                    <i></i>{{ card.online }}/{{ card.total }} en línea
+                  </span>
+                </button>
+              }
+            </div>
+            <div class="plan-legend">
+              <span><span class="material-icons-outlined">lightbulb</span>Luminaria</span>
+              <span><span class="material-icons-outlined">water_drop</span>Riego</span>
+              <span><span class="material-icons-outlined">door_front</span>Control de accesos</span>
+              <span><span class="material-icons-outlined">thermostat</span>Clima</span>
+              <span class="active-dot"><i></i>Zona activa</span>
+            </div>
           </div>
 
-          <h3>
-            {{ card.title }}
-            @if (card.demo) {
-              <span class="demo-tag" title="Datos de demostración">Demo</span>
-            }
-          </h3>
-          <p class="system-description">{{ card.description }}</p>
-
-          <div class="metric">
-            <strong>{{ card.count }}</strong>
-            <span>{{ card.metricLabel }}</span>
+          <div class="activity">
+            <h3>Actividad por zona</h3>
+            <ul>
+              @for (card of zoneCards(); track card.zone.key) {
+                <li>
+                  <button type="button" [class.selected]="store.selectedZoneKey() === card.zone.key" (click)="store.selectZone(card.zone.key)">
+                    <strong>{{ card.zone.label }}</strong>
+                    <span>
+                      @if (card.lighting) { {{ card.lightsOn }} encendidos · }
+                      @if (card.irrigation) { {{ card.activations }} riegos · }
+                      {{ card.attempts }} intentos · {{ card.denied }} denegados
+                      @if (card.openAlerts) { · <b class="hot">{{ card.openAlerts }} {{ card.openAlerts === 1 ? 'alerta' : 'alertas' }}</b> }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
           </div>
+        </div>
+      }
+    </section>
 
-          <div class="last-event">
-            <span class="last-event-label">ÚLTIMO REGISTRO</span>
-            @if (card.lastEvent) {
-              <span class="last-event-stamp">{{ lastEventStamp(card.lastEvent) }}</span>
-              <span class="last-event-detail">{{ lastEventDetail(card.lastEvent) }}</span>
+    <!-- ═══ Telemetría y alertas ═══ -->
+    <div class="section-head">
+      <h2>Telemetría y alertas</h2>
+      <span class="muted">
+        @if (openEpisodes().length) {
+          <b class="hot">{{ openEpisodes().length }} {{ openEpisodes().length === 1 ? 'alerta abierta' : 'alertas abiertas' }}</b> ·
+        } @else { Sin alertas abiertas · }
+        <a class="link" routerLink="/app/smart-iot/telemetry">Ver telemetría completa</a>
+      </span>
+    </div>
+
+    @if (telemetryCards().length) {
+      <div class="device-cards">
+        @for (item of telemetryCards(); track item.device.deviceCode) {
+          <a class="device-card" routerLink="/app/smart-iot/telemetry" [queryParams]="{ device: item.device.deviceCode }"
+             [class.alerting]="item.openAlerts > 0">
+            <span class="device-top">
+              <span class="device-name">{{ item.device.name }}</span>
+              @if (f.originOf(item.device); as origin) {
+                <span class="origin" [attr.data-origin]="origin">{{ f.originLabels[origin] }}</span>
+              }
+            </span>
+            @if (item.device.temperature !== null) {
+              <strong class="device-temp">{{ f.fmt(item.device.temperature) }} °C</strong>
             } @else {
-              <span class="last-event-detail">Sin registros</span>
+              <strong class="device-temp muted-value">— °C</strong>
             }
-          </div>
+            <span class="device-foot">
+              {{ item.device.humidity !== null ? f.fmt(item.device.humidity, 0) + ' % de humedad' : 'Sin humedad' }} ·
+              <span class="status" [attr.data-status]="item.device.status"><i></i>{{ f.statusLabel(item.device.status) }}</span>
+            </span>
+            <span class="device-foot">
+              {{ item.device.location || 'Sin ubicación' }}
+              @if (item.device.lightOn !== null) { · {{ item.device.status === 'ACTIVE' ? 'luces' : 'últimas luces' }} {{ item.device.lightOn ? 'encendidas' : 'apagadas' }} }
+              @if (item.openAlerts) { · <b class="hot">{{ item.openAlerts }} {{ item.openAlerts === 1 ? 'alerta' : 'alertas' }}</b> }
+            </span>
+          </a>
+        }
+      </div>
+    } @else {
+      <section class="card">
+        <div class="empty-state small"><span class="material-icons-outlined">thermostat</span>
+          <p>No hay sensores de clima ni de luces {{ store.selectedZone() ? 'en esta zona' : 'en el edificio' }}.</p></div>
+      </section>
+    }
 
-          <div class="card-footer">
-            <a class="outline-button" [routerLink]="card.route">
-              Ver registros
-              <span class="material-icons-outlined">arrow_forward</span>
-            </a>
+    <!-- ═══ Comparativa de zonas ═══ -->
+    @if (!store.selectedZone() && zoneCards().length > 1) {
+      <section class="card comparativa">
+        <div class="card-head">
+          <div>
+            <h3>Comparativa de zonas</h3>
+            <p class="muted">Ordena por cualquier columna; haz clic en una fila para filtrar.</p>
           </div>
-        </article>
-      } @empty {
-        <div class="state-card">No hay sistemas inteligentes configurados.</div>
-      }
-    </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table sortable">
+            <thead>
+              <tr>
+                <th><button type="button" (click)="sortBy('label')">Zona <span class="material-icons-outlined">{{ sortIcon('label') }}</span></button></th>
+                <th class="num"><button type="button" (click)="sortBy('online')">En línea <span class="material-icons-outlined">{{ sortIcon('online') }}</span></button></th>
+                <th class="num"><button type="button" (click)="sortBy('lightsOn')">Encendidos <span class="material-icons-outlined">{{ sortIcon('lightsOn') }}</span></button></th>
+                <th class="num"><button type="button" (click)="sortBy('attempts')">Intentos <span class="material-icons-outlined">{{ sortIcon('attempts') }}</span></button></th>
+                <th class="num"><button type="button" (click)="sortBy('denied')">Denegados <span class="material-icons-outlined">{{ sortIcon('denied') }}</span></button></th>
+                <th class="num"><button type="button" (click)="sortBy('denialRate')">Tasa <span class="material-icons-outlined">{{ sortIcon('denialRate') }}</span></button></th>
+                <th class="num"><button type="button" (click)="sortBy('openAlerts')">Alertas <span class="material-icons-outlined">{{ sortIcon('openAlerts') }}</span></button></th>
+                <th class="num"><button type="button" (click)="sortBy('temperature')">Temp. <span class="material-icons-outlined">{{ sortIcon('temperature') }}</span></button></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (card of sortedZoneCards(); track card.zone.key) {
+                <tr class="clickable" (click)="store.selectZone(card.zone.key)">
+                  <td><strong>{{ card.zone.label }}</strong></td>
+                  <td class="num">{{ card.online }}/{{ card.total }}</td>
+                  <td class="num">{{ card.lighting ? card.lightsOn : '—' }}</td>
+                  <td class="num">{{ card.attempts }}</td>
+                  <td class="num">{{ card.denied }}</td>
+                  <td class="num">{{ f.percent(card.denialRate, 1) }}</td>
+                  <td class="num">{{ card.openAlerts }}</td>
+                  <td class="num">{{ card.temperature !== null ? f.fmt(card.temperature) + ' °C' : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
 
     <div class="trace-note">
-      <span class="material-icons-outlined">history</span>
-      <p>
-        <strong>Trazabilidad de cada evento</strong>
-        Cada sistema tiene su propio registro con fecha y hora. En accesos se muestran
-        únicamente los intentos denegados y su razón.
-      </p>
+      <span class="material-icons-outlined" aria-hidden="true">history</span>
+      <p><strong>Trazabilidad de cada evento.</strong> Cada sistema tiene su propio registro con fecha y hora: abre Iluminaria, Riego o Control de accesos para ver el historial completo.</p>
     </div>
+
+    <p class="sources">
+      Fuentes: IoT-Access (/iot/devices, /access/attempts), IoT-Telemetry (/telemetry/devices, /readings, /alerts) e IAM (/users).
+      Iluminaria, riego y clima son lecturas reales de los dispositivos.
+      Las estadísticas se calculan en el navegador con la hora local.
+    </p>
   }
 </section>

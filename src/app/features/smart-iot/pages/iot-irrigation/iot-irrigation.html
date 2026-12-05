@@ -1,55 +1,167 @@
-<section class="records-page">
-  <a class="back-link" routerLink="/app/smart-iot">
-    <span class="material-icons-outlined">arrow_back</span>
-    Volver a SmartIOT
-  </a>
+<section class="iot-page">
+  <app-iot-page-shell heading="Riego automático" active="irrigation"
+                      subtitle="Aspersores que se activan según la humedad del suelo en las áreas verdes." />
 
-  <div class="page-header">
-    <div>
-      <h1>Riego automático <span class="demo-tag">Demo</span></h1>
-      <p>Registro de regadores activados para el cuidado de las plantas del residencial.</p>
-    </div>
-    <div class="total-chip">Total: {{ events.length }}</div>
-  </div>
-
-  <div class="demo-banner">
-    Datos de demostración. Los registros y usuarios son ficticios; no representan actividad real.
-  </div>
-
-  @if (errorMessage) {
-    <div class="error-banner">{{ errorMessage }}</div>
-  }
-
-  @if (isLoading) {
-    <div class="state-card">Cargando activaciones de riego...</div>
+  @if (!store.data()) {
+    <div class="skeleton-grid" aria-busy="true">@for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }</div>
+  } @else if (!store.irrigationDevices().length) {
+    <section class="card">
+      <div class="empty-state">
+        <span class="material-icons-outlined">water_drop</span>
+        <p><strong>Ningún nodo de riego {{ store.selectedZone() ? 'de ' + store.selectedZone()!.label + ' ' : '' }}ha enviado datos.</strong></p>
+        <p>Cada nodo (ESP32 o simulación en Wokwi) envía la humedad del suelo y un registro cada vez que su aspersor se activa o se detiene.</p>
+      </div>
+    </section>
   } @else {
-    <div class="table-card">
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Regador activado</th>
-              <th>Zona</th>
-              <th>Fecha</th>
-              <th>Hora</th>
-            </tr>
-          </thead>
+    <section class="kpi-grid">
+      <article class="kpi">
+        <span class="kpi-label">Activaciones</span>
+        <strong class="kpi-value">{{ f.fmt(stats()?.total ?? 0, 0) }}</strong>
+        <span class="kpi-foot">Total {{ store.selectedZone() ? 'en la zona' : 'en el residencial' }} · {{ f.duration(totalMinutes()) }} regando</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Promedio por {{ unit() }}</span>
+        <strong class="kpi-value">{{ f.fmt(stats()?.mean ?? null) }}</strong>
+        <span class="kpi-foot">activaciones por {{ unit() }} · duración media {{ f.duration(meanMinutes()) }}</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Humedad del suelo</span>
+        @if (soilNow() !== null) {
+          <strong class="kpi-value">{{ f.fmt(soilNow(), 0) }}<small> %</small></strong>
+          <span class="kpi-foot">promedio de la última lectura de {{ store.irrigationDevices().length }} {{ store.irrigationDevices().length === 1 ? 'nodo' : 'nodos' }}</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Sin lecturas de humedad del suelo</span>
+        }
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Agua estimada</span>
+        @if (liters() !== null) {
+          <strong class="kpi-value">{{ f.fmt(liters(), 0) }}<small> L</small></strong>
+          <span class="kpi-foot">{{ f.fmt(estimate().flow, 1) }} L/min × minutos regando</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ingresa el caudal del aspersor abajo</span>
+        }
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Costo estimado</span>
+        @if (cost() !== null) {
+          <strong class="kpi-value">S/ {{ f.fmt(cost(), 2) }}</strong>
+          <span class="kpi-foot">S/ {{ f.fmt(estimate().tariff, 2) }} por m³</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong>
+          <span class="kpi-foot">Ingresa el caudal y la tarifa abajo</span>
+        }
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Activaciones por {{ unit() }}</h3>
+          <p class="muted">{{ store.selectedZone()?.label ?? 'Todo el residencial' }} · en color intenso, {{ hourly() ? 'las horas' : 'los días' }} con más activaciones.</p>
+        </div>
+      </div>
+      @if (stats()?.total) {
+        <app-iot-daily-bars [buckets]="series()" [hourly]="hourly()" unit="Activaciones" label="Activaciones de riego por día" />
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">water_drop</span>
+          <p>Ningún aspersor se activó en el periodo{{ sessions().length ? ' (estaba regando desde antes)' : '' }}.</p></div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Nodos de riego</h3><p class="muted">Humedad del suelo y estado del aspersor según la última lectura de cada nodo.</p></div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Nodo</th><th>Zona</th><th class="num">Humedad del suelo</th><th class="num">Mín. / máx. del periodo</th><th>Aspersor</th><th class="num">Activaciones</th><th class="num">Tiempo regando</th><th>Conexión</th></tr></thead>
           <tbody>
-            @for (event of events; track event.id) {
+            @for (item of devices(); track item.device.deviceCode) {
               <tr>
-                <td><strong>{{ event.sprinkler }}</strong></td>
-                <td>{{ event.zone }}</td>
-                <td>{{ formatDate(event.occurredAt) }}</td>
-                <td>{{ formatTime(event.occurredAt) }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4" class="empty-cell">No hay activaciones registradas.</td>
+                <td><span class="cell-title">{{ item.device.name }}</span><span class="cell-sub mono">{{ item.device.deviceCode }}</span></td>
+                <td>{{ item.device.location || 'Sin ubicación' }}</td>
+                <td class="num">
+                  {{ item.device.soilMoisture !== null ? f.fmt(item.device.soilMoisture, 0) + ' %' : '—' }}
+                  @if (item.device.soilAt) { <span class="cell-sub">{{ f.ago(item.device.soilAt) }}</span> }
+                </td>
+                <td class="num">{{ item.soilMin !== null ? f.fmt(item.soilMin, 0) + ' / ' + f.fmt(item.soilMax, 0) + ' %' : '—' }}</td>
+                <td>
+                  @if (item.device.sprinklerOn !== null) {
+                    <span class="light-state" [class.on]="item.device.sprinklerOn" [class.off]="!item.device.sprinklerOn">
+                      <span class="material-icons-outlined">{{ item.device.sprinklerOn ? 'water_drop' : 'format_color_reset' }}</span>
+                      {{ item.device.sprinklerOn ? 'Regando' : 'Detenido' }}
+                    </span>
+                    @if (item.device.status !== 'ACTIVE') { <span class="cell-sub">último estado conocido; el nodo está sin conexión</span> }
+                  } @else { <span class="muted">Sin dato</span> }
+                </td>
+                <td class="num">{{ item.activations }}</td>
+                <td class="num">{{ f.duration(item.minutes) }}</td>
+                <td><span class="status" [attr.data-status]="item.device.status"><i></i>{{ f.statusLabel(item.device.status) }}</span></td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h3>Historial · {{ store.selectedZone()?.label ?? 'Todo el residencial' }}</h3><p class="muted">Cada activación del aspersor con su fin y duración.</p></div>
+      </div>
+      @if (rows().length) {
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Fecha</th><th>Inicio</th><th>Fin</th><th class="num">Duración</th><th>Zona</th><th>Nodo</th><th class="num">Agua est.</th></tr></thead>
+            <tbody>
+              @for (row of visibleRows(); track row.session.deviceCode + row.session.on) {
+                <tr>
+                  <td class="nowrap">{{ f.date(row.session.on) }}</td>
+                  <td class="nowrap">{{ row.session.startedBefore ? 'Antes del periodo' : f.time(row.session.on) }}</td>
+                  <td class="nowrap">
+                    @if (row.session.off) { {{ f.time(row.session.off) }} }
+                    @else if (store.deviceByCode().get(row.session.deviceCode)?.status === 'ACTIVE') { <span class="light-state on">Sigue regando</span> }
+                    @else { <span class="muted">Sin dato (nodo desconectado)</span> }
+                  </td>
+                  <td class="num">{{ f.duration(row.session.minutes) }}</td>
+                  <td>{{ row.zone }}</td>
+                  <td>{{ row.device }}</td>
+                  <td class="num">{{ row.liters !== null ? f.fmt(row.liters, 1) + ' L' : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="table-foot">
+          Últimos {{ visibleRows().length }} de {{ rows().length }} registros
+          @if (visibleRows().length < rows().length) { · <button type="button" class="link" (click)="showMore()">Ver más</button> }
+        </p>
+      } @else {
+        <div class="empty-state small"><span class="material-icons-outlined">history</span><p>Sin activaciones del aspersor en el periodo.</p></div>
+      }
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Estimación de consumo</h3>
+          <p class="muted">El nodo no mide caudal: el agua se estima con el caudal que ingreses. Se guarda en este navegador.</p>
+        </div>
+      </div>
+      <div class="estimator">
+        <label>Caudal del aspersor (L/min)
+          <input type="number" min="0" step="0.1" inputmode="decimal" [value]="estimate().flow ?? ''" (change)="setEstimate('flow', $event)" placeholder="p. ej. 8" />
+        </label>
+        <label>Tarifa (S/ por m³)
+          <input type="number" min="0" step="0.01" inputmode="decimal" [value]="estimate().tariff ?? ''" (change)="setEstimate('tariff', $event)" placeholder="p. ej. 5,50" />
+        </label>
+      </div>
+    </section>
+
+    <div class="estimate-note">
+      Agua estimada: minutos regando × caudal ingresado. Costo: m³ × tarifa ingresada. La humedad del suelo, las activaciones y sus duraciones son registros reales de los nodos.
     </div>
   }
 </section>

@@ -1,0 +1,314 @@
+:host {
+  --iot-brand: #8a0b80;
+  --iot-brand-soft: #fcf1fb;
+  --iot-brand-line: #f0d5ec;
+  --iot-series-1: #8a0b80;
+  --iot-series-2: #257de0;
+  --iot-text-1: #1f1f1f;
+  --iot-text-2: #6b6270;
+  --iot-border: #ece4ea;
+  --iot-grid: #f1ecf0;
+  --iot-axis: #cfc5cc;
+  --iot-good: #15803d;
+  --iot-good-soft: #dcfce7;
+  --iot-warn: #a15c00;
+  --iot-warn-soft: #fff4d6;
+  --iot-bad: #b91c1c;
+  --iot-bad-soft: #fee2e2;
+
+  display: block;
+  font-family: 'Inter', sans-serif;
+  color: var(--iot-text-1);
+}
+
+.iot-page { max-width: 1180px; margin: 0 auto; padding-bottom: 32px; }
+h1, h2, h3, p { margin: 0; }
+.muted { color: var(--iot-text-2); font-size: 13px; line-height: 1.5; }
+.muted strong { color: var(--iot-text-1); }
+.mono { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: 12px; }
+.nowrap { white-space: nowrap; }
+.material-icons-outlined { font-size: 18px; line-height: 1; }
+
+/* ── Encabezado ── */
+.page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+.eyebrow { color: var(--iot-brand); font-size: 12px; font-weight: 800; letter-spacing: 1.2px; }
+h1 { margin-top: 4px; font-size: 30px; font-weight: 800; letter-spacing: -0.4px; }
+.page-header p { margin-top: 6px; color: var(--iot-text-2); line-height: 1.5; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
+.segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: #f4eff3; gap: 2px; }
+.segmented button { border: 0; background: transparent; padding: 7px 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--iot-text-2); cursor: pointer; }
+.segmented button.active { background: #fff; color: var(--iot-brand); box-shadow: 0 1px 3px rgba(31, 31, 31, 0.12); }
+.segmented.small button { padding: 4px 10px; font-size: 12px; }
+
+.icon-button { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--iot-border); background: #fff; border-radius: 10px; color: var(--iot-brand); cursor: pointer; }
+.icon-button:disabled { opacity: 0.6; cursor: progress; }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.subnav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--iot-border); margin-bottom: 20px; }
+.subnav-item { padding: 10px 12px; font-size: 13px; font-weight: 600; color: var(--iot-text-2); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+a.subnav-item:hover { color: var(--iot-brand); }
+.subnav-item.active { color: var(--iot-brand); border-bottom-color: var(--iot-brand); }
+.subnav .range { margin-left: auto; font-size: 12px; color: var(--iot-text-2); }
+
+/* ── Banners ── */
+.banner { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 13px; line-height: 1.45; border: 1px solid; }
+.banner .material-icons-outlined { font-size: 20px; flex-shrink: 0; }
+.banner.error { background: var(--iot-bad-soft); border-color: #fecaca; color: var(--iot-bad); }
+.banner.warn { background: var(--iot-warn-soft); border-color: #f5d98b; color: var(--iot-warn); }
+.banner.info { background: var(--iot-brand-soft); border-color: var(--iot-brand-line); color: #5f4b5c; }
+.banner.info .material-icons-outlined { color: var(--iot-brand); }
+
+.skeleton-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.skeleton { height: 140px; border-radius: 12px; background: linear-gradient(90deg, #f6f1f5 25%, #fbf8fa 50%, #f6f1f5 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* ── Tarjetas ── */
+.card { background: #fff; border: 1px solid var(--iot-border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.card-head h2 { font-size: 18px; font-weight: 800; }
+.card-head h3 { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+.section-title { font-size: 18px; font-weight: 800; margin: 28px 0 12px; }
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.two-col .card { margin-bottom: 16px; }
+.link { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--iot-brand); text-decoration: none; cursor: pointer; }
+.link:hover { text-decoration: underline; }
+
+/* ── Zonas ── */
+.zone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.zone-tile { display: grid; gap: 10px; align-content: start; text-align: left; padding: 14px; border-radius: 12px; border: 1.5px solid var(--iot-border); background: #fff; font: inherit; color: inherit; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.zone-tile:hover { border-color: #dcb6d7; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(138, 11, 128, 0.08); }
+.zone-tile.selected { border-color: var(--iot-brand); background: var(--iot-brand-soft); box-shadow: 0 0 0 3px rgba(138, 11, 128, 0.12); }
+.zone-tile:focus-visible { outline: 2px solid var(--iot-brand); outline-offset: 2px; }
+.zone-tile.all { align-content: center; background: linear-gradient(135deg, #fff 0%, var(--iot-brand-soft) 100%); }
+.zone-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.zone-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; line-height: 1.3; }
+.zone-name .material-icons-outlined { color: var(--iot-brand); font-size: 20px; }
+.zone-meta { font-size: 12px; color: var(--iot-text-2); }
+.health { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--iot-text-2); white-space: nowrap; }
+.health i { width: 7px; height: 7px; border-radius: 50%; background: var(--iot-axis); }
+.health.ok i { background: var(--iot-good); }
+.health.bad { color: var(--iot-bad); }
+.health.bad i { background: var(--iot-bad); }
+.zone-kinds { display: flex; gap: 10px; font-size: 12px; color: var(--iot-text-2); }
+.zone-kinds > span { display: inline-flex; align-items: center; gap: 3px; }
+.zone-kinds .material-icons-outlined { font-size: 15px; }
+.zone-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 4px 14px; font-size: 12px; color: var(--iot-text-2); }
+.zone-stats strong { display: block; font-size: 18px; color: var(--iot-text-1); font-variant-numeric: tabular-nums; }
+.zone-stats .hot strong { color: var(--iot-brand); }
+.zone-climate { font-size: 12px; font-weight: 600; padding-top: 8px; border-top: 1px dashed var(--iot-border); font-variant-numeric: tabular-nums; }
+.zone-climate small { font-weight: 400; color: var(--iot-text-2); }
+
+.scope-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; margin-bottom: 16px; border-radius: 10px; background: var(--iot-brand-soft); border: 1px solid var(--iot-brand-line); font-size: 13px; }
+.scope-bar .material-icons-outlined { color: var(--iot-brand); }
+.scope-bar .link { margin-left: auto; }
+
+/* ── KPIs ── */
+.kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: #fff; border: 1px solid var(--iot-border); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.kpi.alerting { border-color: #fecaca; background: #fffafa; }
+.kpi-label { font-size: 12px; font-weight: 600; color: var(--iot-text-2); }
+.kpi-value { font-size: 28px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+.kpi-value small { font-size: 15px; font-weight: 600; color: var(--iot-text-2); margin-left: 1px; }
+.kpi.alerting .kpi-value { color: var(--iot-bad); }
+.muted-value { color: var(--iot-axis); }
+.kpi-foot { font-size: 12px; color: var(--iot-text-2); line-height: 1.45; }
+.delta { font-weight: 700; color: var(--iot-text-1); }
+.delta.bad { color: var(--iot-bad); }
+.delta.good { color: var(--iot-good); }
+
+/* ── Barras horizontales ── */
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hbars li { display: grid; grid-template-columns: minmax(120px, 42%) 1fr auto; align-items: center; gap: 10px; font-size: 13px; }
+.hbar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-track { height: 10px; border-radius: 0 4px 4px 0; background: transparent; }
+.hbar { display: block; height: 100%; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--iot-series-1); }
+.hbar-value { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+.hbar-value small { font-weight: 500; color: var(--iot-text-2); margin-left: 4px; }
+
+/* ── Tablas ── */
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: var(--iot-text-2); padding: 8px 10px; border-bottom: 1px solid var(--iot-border); white-space: nowrap; }
+.table td { padding: 10px; border-bottom: 1px solid var(--iot-grid); vertical-align: middle; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover { background: #fcf9fb; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table.sortable th button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; display: inline-flex; align-items: center; gap: 2px; cursor: pointer; }
+.table.sortable th button .material-icons-outlined { font-size: 14px; }
+.table tr.clickable { cursor: pointer; }
+.cell-title { display: block; font-weight: 600; }
+.cell-sub { display: block; color: var(--iot-text-2); margin-top: 2px; }
+.rate { display: inline-block; vertical-align: middle; width: 44px; height: 6px; border-radius: 3px; background: var(--iot-grid); margin-right: 6px; overflow: hidden; }
+.rate-bar { display: block; height: 100%; background: var(--iot-series-1); border-radius: 3px; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--iot-axis); }
+.status[data-status='ACTIVE'] { color: var(--iot-good); }
+.status[data-status='ACTIVE'] i { background: var(--iot-good); }
+.status[data-status='OFFLINE'] { color: var(--iot-bad); }
+.status[data-status='OFFLINE'] i { background: var(--iot-bad); }
+.status[data-status='MAINTENANCE'] { color: var(--iot-warn); }
+.status[data-status='MAINTENANCE'] i { background: #e5a000; }
+
+.origin { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--iot-border); white-space: nowrap; }
+.origin[data-origin='real'] { background: var(--iot-good-soft); color: var(--iot-good); border-color: #bbf7d0; }
+.origin[data-origin='simulated'] { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+.origin[data-origin='seed'] { background: var(--iot-warn-soft); color: #8a5a00; border-color: #f5d98b; }
+
+.result { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--iot-good); }
+.result.denied { color: var(--iot-brand); }
+.result .material-icons-outlined { font-size: 16px; }
+
+/* ── Clima ── */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--iot-border); background: #fff; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; color: var(--iot-text-2); cursor: pointer; }
+.chip.active { border-color: var(--iot-brand); color: var(--iot-brand); background: var(--iot-brand-soft); }
+.climate-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.chart-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.stats { display: inline-flex; gap: 10px; flex-wrap: wrap; font-size: 12px; font-weight: 500; color: var(--iot-text-2); }
+.stats b { color: var(--iot-text-1); font-variant-numeric: tabular-nums; }
+.insights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--iot-grid); }
+.insights > div { display: grid; gap: 2px; }
+.insight-label { font-size: 12px; color: var(--iot-text-2); }
+.insights strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.insights small { font-size: 11px; color: var(--iot-text-2); }
+
+/* ── Alertas ── */
+.alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 280px; overflow-y: auto; }
+.alert-list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--iot-grid); font-size: 13px; }
+.alert-list li:last-child { border-bottom: 0; }
+.alert-list .sev { color: var(--iot-bad); font-size: 20px; }
+.alert-list .grow { flex: 1; min-width: 0; }
+.alert-list .ok-row { color: var(--iot-good); font-weight: 600; border: 0; }
+.note { margin-top: 10px; font-size: 12px; color: var(--iot-text-2); }
+
+/* ── Estados vacíos ── */
+.empty-state { display: grid; justify-items: center; gap: 6px; padding: 28px 12px; color: var(--iot-text-2); text-align: center; font-size: 13px; }
+.empty-state .material-icons-outlined { font-size: 28px; color: #d6c3d2; }
+.empty-state.small { padding: 20px 12px; }
+
+.sources { font-size: 12px; color: var(--iot-text-2); margin-top: 8px; line-height: 1.5; }
+
+/* ── Responsive ── */
+@media (max-width: 1100px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .two-col, .climate-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .subnav .range { margin-left: 0; width: 100%; padding-bottom: 8px; }
+}
+
+/* ── Sistemas inteligentes (iluminaria, accesos, riego): mismo contenido que la version anterior ── */
+.systems-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.systems-head .section-title { margin-bottom: 0; }
+.small { font-size: 12px; }
+.demo-banner { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin: 12px 0 16px;
+  background: var(--iot-brand-soft); border: 1px solid var(--iot-brand-line); border-radius: 10px; color: var(--iot-text-2); font-size: 13.5px; line-height: 1.5; }
+.demo-banner .material-icons-outlined { color: var(--iot-brand); font-size: 20px; }
+.system-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.system-card { display: flex; flex-direction: column; }
+.system-icon { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 8px;
+  background: var(--iot-brand-soft); color: var(--iot-brand); }
+.system-icon .material-icons-outlined { font-size: 22px; }
+.system-card h3 { margin: 14px 0 4px; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.demo-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--iot-warn-soft);
+  color: #8a5a00; border: 1px solid #f5d98b; }
+.system-metric { display: flex; align-items: baseline; gap: 8px; margin-top: 16px; }
+.system-metric strong { font-size: 28px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.system-metric span { font-size: 12.5px; color: var(--iot-text-2); }
+.system-last { display: grid; gap: 3px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--iot-border); font-size: 13px; }
+.system-last-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--iot-text-1); }
+.system-last-detail { font-weight: 600; color: var(--iot-text-1); }
+.system-link { margin-top: auto; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px;
+  border: 1.5px solid var(--iot-brand); border-radius: 8px; color: var(--iot-brand); font-weight: 700; text-decoration: none; }
+.system-last { margin-bottom: 18px; }
+.system-link:hover { background: var(--iot-brand-soft); }
+.trace-note { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; padding: 14px 16px; background: #fff;
+  border: 1px solid var(--iot-border); border-radius: 10px; font-size: 13px; color: var(--iot-text-2); }
+.trace-note strong { color: var(--iot-text-1); }
+.trace-note .material-icons-outlined { color: var(--iot-brand); font-size: 20px; }
+@media (max-width: 960px) { .system-grid { grid-template-columns: 1fr; } }
+
+/* ══ Estructura Figma: Resumen + páginas de detalle ══ */
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 22px 0 12px; }
+.section-head h2 { font-size: 18px; font-weight: 800; }
+.hot { color: var(--iot-brand); font-weight: 700; }
+
+.system-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.system-kpi { text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.system-kpi:hover { border-color: #dcb6d7; box-shadow: 0 4px 14px rgba(138, 11, 128, 0.08); transform: translateY(-1px); }
+.system-kpi .kpi-label { display: inline-flex; align-items: center; gap: 6px; }
+.system-kpi .kpi-label .material-icons-outlined { color: var(--iot-brand); }
+.kpi-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--iot-brand); }
+.kpi-go .material-icons-outlined { font-size: 16px; }
+.kpi-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Croquis */
+.croquis { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+.plan { border: 1px solid var(--iot-border); border-radius: 12px; padding: 14px; background: #fcfafb; display: grid; gap: 12px; align-content: start; }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.room { position: relative; display: grid; gap: 8px; justify-items: center; text-align: center; padding: 18px 12px 12px; min-height: 108px;
+  border: 1.5px solid #ddd3da; border-radius: 10px; background: #fff; font: inherit; color: inherit; cursor: pointer;
+  background-image: linear-gradient(#f1ecf0 1px, transparent 1px), linear-gradient(90deg, #f1ecf0 1px, transparent 1px);
+  background-size: 22px 22px; transition: border-color .15s, box-shadow .15s; }
+.room:hover { border-color: #dcb6d7; }
+.room.selected { border-color: var(--iot-brand); background-color: var(--iot-brand-soft); box-shadow: 0 0 0 3px rgba(138, 11, 128, 0.12); }
+.room:focus-visible { outline: 2px solid var(--iot-brand); outline-offset: 2px; }
+.room-check { position: absolute; top: 6px; right: 6px; color: var(--iot-brand); font-size: 18px; }
+.room-name { font-weight: 700; font-size: 13.5px; color: var(--iot-text-1); }
+.room.selected .room-name { color: var(--iot-brand); }
+.room-icons { display: flex; gap: 8px; color: var(--iot-brand); }
+.room-icons .material-icons-outlined { font-size: 20px; }
+.plan-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--iot-text-2); }
+.plan-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+.plan-legend .material-icons-outlined { font-size: 16px; color: var(--iot-brand); }
+.plan-legend .active-dot { margin-left: auto; color: var(--iot-brand); font-weight: 600; }
+.plan-legend .active-dot i { width: 8px; height: 8px; border-radius: 50%; background: var(--iot-brand); }
+
+.activity { border: 1px solid var(--iot-border); border-radius: 12px; padding: 14px; background: #fcfafb; align-self: start; }
+.activity h3 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.activity ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.activity button { width: 100%; text-align: left; display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--iot-border); border-radius: 8px;
+  background: #fff; font: inherit; cursor: pointer; }
+.activity button:hover { border-color: #dcb6d7; }
+.activity button.selected { border-color: var(--iot-brand); background: var(--iot-brand-soft); }
+.activity strong { color: var(--iot-brand); font-size: 13px; }
+.activity button > span { font-size: 12px; color: var(--iot-text-2); }
+
+/* Tarjetas de telemetría */
+.device-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.device-card { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--iot-border); border-radius: 12px; background: #fff;
+  text-decoration: none; color: inherit; transition: border-color .15s, box-shadow .15s; }
+.device-card:hover { border-color: #dcb6d7; box-shadow: 0 4px 14px rgba(138, 11, 128, 0.08); }
+.device-card.alerting { border-color: #fecaca; }
+.device-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.device-name { font-size: 12.5px; font-weight: 600; color: var(--iot-text-2); }
+.device-temp { font-size: 26px; font-weight: 800; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
+.device-foot { font-size: 12px; color: var(--iot-text-2); }
+.device-foot .status { font-size: 12px; }
+
+/* Nota de estimación (pie de página del Figma) */
+.estimate-note { padding: 10px 14px; border-radius: 10px; background: var(--iot-brand-soft); border: 1px solid var(--iot-brand-line);
+  color: var(--iot-brand); font-size: 12.5px; line-height: 1.5; margin-bottom: 16px; }
+.table-foot { margin-top: 10px; font-size: 12px; color: var(--iot-text-2); }
+.estimator { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.estimator label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--iot-text-2); }
+.estimator input { width: 130px; padding: 7px 10px; border: 1px solid var(--iot-border); border-radius: 8px; font: inherit; font-size: 13px; }
+.estimator input:focus { outline: 2px solid var(--iot-brand-line); border-color: var(--iot-brand); }
+.btn-primary { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border: 0; border-radius: 8px; background: var(--iot-brand);
+  color: #fff; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.btn-primary:hover { background: #730a6b; }
+.light-state { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; }
+.light-state.on { color: var(--iot-brand); }
+.light-state.off { color: var(--iot-text-2); }
+
+@media (max-width: 960px) {
+  .system-kpis, .croquis { grid-template-columns: 1fr; }
+  .kpi-grid.cols-3, .kpi-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.chip.static { cursor: default; }

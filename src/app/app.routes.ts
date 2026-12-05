@@ -80,6 +80,12 @@ export const routes: Routes = [
             .then(m => m.IotLighting)
       },
       {
+        path: 'smart-iot/telemetry',
+        loadComponent: () =>
+          import('./features/smart-iot/pages/iot-telemetry-detail/iot-telemetry-detail')
+            .then(m => m.IotTelemetryDetail)
+      },
+      {
         path: 'smart-iot/irrigation',
         loadComponent: () =>
           import('./features/smart-iot/pages/iot-irrigation/iot-irrigation')

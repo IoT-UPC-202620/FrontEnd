@@ -10,7 +10,7 @@ import { ZardFieldImports } from '@/shared/components/field';
 import { ZardInputComponent } from '@/shared/components/input';
 import { ZardSelectImports } from '@/shared/components/select';
 
-import { CommonArea } from '../../features/reservations/model/common-area.model';
+import { CommonArea, DoorDevice } from '../../features/reservations/model/common-area.model';
 import { CommonAreaRule } from '../../features/reservations/model/common-area-rule.model';
 import { CommonAreaService } from '../../features/reservations/services/common-area.service';
 import { MoneyPipe } from '@/shared/core/currency/money.pipe';
@@ -29,7 +29,10 @@ function buildAreaFormGroup(fb: NonNullableFormBuilder) {
     allowCancellation: [true],
     penaltyHoursBefore: [24, [Validators.required, Validators.min(0)]],
     penaltyAmount: [0, [Validators.required, Validators.min(0)]],
-    requiresApproval: [false]
+    requiresApproval: [false],
+
+    // Puerta IoT (ESP32) vinculada: '' = sin puerta. String porque z-select trabaja con strings.
+    doorDeviceId: ['']
   });
 }
 
@@ -67,6 +70,8 @@ export class CommonAreas implements OnInit {
 
   selectedArea: CommonArea | null = null;
   commonAreas: CommonArea[] = [];
+  /** Puertas IoT disponibles para vincular (vacio si el usuario no es ADMIN). */
+  doorDevices: DoorDevice[] = [];
 
   areaForm!: AreaFormGroup;
   editForm!: AreaFormGroup;
@@ -82,6 +87,19 @@ export class CommonAreas implements OnInit {
     this.areaForm = this.buildAreaForm();
     this.editForm = this.buildAreaForm();
     this.loadAreas();
+    this.loadDoorDevices();
+  }
+
+  private loadDoorDevices(): void {
+    this.commonAreaService.getDoorDevices().subscribe({
+      next: doors => (this.doorDevices = doors),
+      error: () => (this.doorDevices = [])
+    });
+  }
+
+  doorName(doorDeviceId: number | null | undefined): string | null {
+    if (doorDeviceId == null) return null;
+    return this.doorDevices.find(door => door.id === doorDeviceId)?.name ?? `Puerta #${doorDeviceId}`;
   }
 
   /**
@@ -212,7 +230,8 @@ export class CommonAreas implements OnInit {
       allowCancellation: area.rules?.allowCancellation ?? true,
       penaltyHoursBefore: area.rules?.penaltyHoursBefore ?? 24,
       penaltyAmount: area.rules?.penaltyAmount ?? 0,
-      requiresApproval: area.rules?.requiresApproval ?? false
+      requiresApproval: area.rules?.requiresApproval ?? false,
+      doorDeviceId: area.doorDeviceId != null ? String(area.doorDeviceId) : ''
     });
 
     this.showEditModal = true;
@@ -254,6 +273,16 @@ export class CommonAreas implements OnInit {
         requiresApproval: Boolean(value.requiresApproval)
       }
     };
+
+    // La puerta se guarda con su propio endpoint (PUT /common-areas/{id}/door).
+    const doorDeviceId = value.doorDeviceId ? Number(value.doorDeviceId) : null;
+    if (doorDeviceId !== (this.selectedArea.doorDeviceId ?? null)) {
+      updatedArea.doorDeviceId = doorDeviceId;
+      this.commonAreaService.linkDoor(this.selectedArea.id, doorDeviceId).subscribe({
+        next: () => this.refreshCommonAreas(),
+        error: error => console.error(error)
+      });
+    }
 
     this.commonAreaService.update(this.selectedArea.id, updatedArea).subscribe({
       next: () => {

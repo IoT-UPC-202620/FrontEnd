@@ -15,6 +15,8 @@ import {
 import {
   ACCESS_REASON_LABELS,
   AccessAttempt,
+  IotDeviceInfo,
+  ReadingPoint,
   ReadingSeries,
   TelemetryAlert,
   TelemetryDevice,
@@ -22,6 +24,23 @@ import {
 } from '../model/telemetry.model';
 
 interface UserSummary { id: number; fullName: string }
+
+function parseIotDevice(raw: Partial<IotDeviceInfo>): IotDeviceInfo {
+  return {
+    id: Number(raw.id ?? 0),
+    deviceCode: String(raw.deviceCode ?? ''),
+    gatewayCode: raw.gatewayCode ?? null,
+    buildingId: raw.buildingId == null ? null : Number(raw.buildingId),
+    name: String(raw.name ?? ''),
+    location: String(raw.location ?? ''),
+    deviceType: String(raw.deviceType ?? ''),
+    capabilities: Array.isArray(raw.capabilities) ? raw.capabilities.map(String) : [],
+    accessMode: String(raw.accessMode ?? ''),
+    status: String(raw.status ?? ''),
+    firmwareVersion: raw.firmwareVersion ?? null,
+    lastSeenAt: raw.lastSeenAt ?? null
+  };
+}
 
 /**
  * Accesos y telemetria vienen del backend (ApiGateway -> IoT-Access / IoT-Telemetry).
@@ -67,6 +86,70 @@ export class SmartIotService {
     return this.http
       .get<Array<{ deviceCode: string; firmwareVersion: string | null }>>(`${this.baseUrl}${environment.iotDevicesEndpointPath}`)
       .pipe(map(devices => Object.fromEntries(devices.map(d => [d.deviceCode, d.firmwareVersion]))));
+  }
+
+  // ---- Panel analitico: consultas por rango de fechas ----
+
+  /** Registro de dispositivos (IoT-Access) con ubicacion, tipo, estado y capacidades. */
+  getIotDevices(): Observable<IotDeviceInfo[]> {
+    return this.http
+      .get<Partial<IotDeviceInfo>[]>(`${this.baseUrl}${environment.iotDevicesEndpointPath}`)
+      .pipe(map(list => (Array.isArray(list) ? list : []).map(parseIotDevice)));
+  }
+
+  /** Intentos de acceso en [from, to]. El backend devuelve como maximo 500, del mas reciente al mas antiguo. */
+  getAccessAttemptsBetween(from: Date, to: Date, limit = 500): Observable<AccessAttempt[]> {
+    const params = new HttpParams()
+      .set('from', from.toISOString())
+      .set('to', to.toISOString())
+      .set('limit', limit);
+    return this.http
+      .get<AccessAttempt[]>(`${this.baseUrl}${environment.accessAttemptsEndpointPath}`, { params })
+      .pipe(map(list => (Array.isArray(list) ? list : [])));
+  }
+
+  /** Ultimas alertas (RAISED y CLEARED). El backend devuelve como maximo 500. */
+  getAllAlerts(): Observable<TelemetryAlert[]> {
+    return this.http
+      .get<TelemetryAlert[]>(`${this.baseUrl}${environment.telemetryAlertsEndpointPath}`)
+      .pipe(map(list => (Array.isArray(list) ? list : [])));
+  }
+
+  getReadingsBetween(deviceCode: string, magnitude: TelemetryMagnitude, from: Date, to: Date, bucket = '1h'): Observable<ReadingSeries> {
+    const params = new HttpParams()
+      .set('deviceCode', deviceCode)
+      .set('magnitude', magnitude)
+      .set('from', from.toISOString())
+      .set('to', to.toISOString())
+      .set('bucket', bucket);
+    return this.http.get<ReadingSeries>(`${this.baseUrl}${environment.telemetryReadingsEndpointPath}`, { params });
+  }
+
+  /**
+   * Cambios de estado de las luces (magnitud LIGHT) en [from, to]. El bucket "raw" del backend
+   * admite como maximo 24 h por consulta, asi que se pide por tramos de 24 h y se juntan.
+   */
+  getLightReadings(deviceCode: string, from: Date, to: Date): Observable<ReadingPoint[]> {
+    return this.getStateReadings(deviceCode, 'LIGHT', from, to);
+  }
+
+  /** Cambios de estado (1/0) sin agregar, pedidos en ventanas de 24 h (limite del bucket raw). */
+  getStateReadings(deviceCode: string, magnitude: TelemetryMagnitude, from: Date, to: Date): Observable<ReadingPoint[]> {
+    const windows: Array<[Date, Date]> = [];
+    for (let start = from.getTime(); start < to.getTime(); start += 24 * 3600_000) {
+      windows.push([new Date(start), new Date(Math.min(start + 24 * 3600_000, to.getTime()))]);
+    }
+    if (!windows.length) return of([]);
+    return forkJoin(windows.map(([a, b]) => this.getReadingsBetween(deviceCode, magnitude, a, b, 'raw'))).pipe(
+      map(series => series.flatMap(item => item?.points ?? []))
+    );
+  }
+
+  /** Nombres de usuario (IAM) por id, para mostrar el titular en los registros de acceso. */
+  getUserNames(): Observable<Record<number, string>> {
+    return this.http
+      .get<UserSummary[]>(`${this.baseUrl}${environment.userEndpointPath}`)
+      .pipe(map(users => Object.fromEntries((Array.isArray(users) ? users : []).map(user => [user.id, user.fullName]))));
   }
 
   // ---- Bitacora de accesos (IoT-Access) ----

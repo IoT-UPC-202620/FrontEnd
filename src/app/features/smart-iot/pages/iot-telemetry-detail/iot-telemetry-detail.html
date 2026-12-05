@@ -1,0 +1,212 @@
+<section class="iot-page">
+  <app-iot-page-shell heading="Telemetría y alertas"
+                      subtitle="Temperatura, humedad y estado de los dispositivos IoT de cada zona." />
+
+  @if (!store.data()) {
+    <div class="skeleton-grid" aria-busy="true">@for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }</div>
+  } @else {
+    <section class="kpi-grid">
+      <article class="kpi">
+        <span class="kpi-label">Dispositivos en línea</span>
+        <strong class="kpi-value">{{ health().online }}<small>/{{ health().total }}</small></strong>
+        <span class="kpi-foot">
+          @for (item of health().breakdown; track item.key; let last = $last) {
+            {{ item.count }} {{ item.label.toLowerCase() }}{{ last ? '' : ' · ' }}
+          } @empty { Sin dispositivos }
+        </span>
+      </article>
+      <article class="kpi" [class.alerting]="openEpisodes().length > 0">
+        <span class="kpi-label">Alertas abiertas</span>
+        <strong class="kpi-value">{{ openEpisodes().length }}</strong>
+        <span class="kpi-foot">{{ periodEpisodes().length }} en el periodo</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Resolución media</span>
+        <strong class="kpi-value">{{ f.duration(mttr()) }}</strong>
+        <span class="kpi-foot">entre que se abre y se cierra una alerta</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Temperatura promedio</span>
+        @if (scopeClimate().temperature; as t) {
+          <strong class="kpi-value">{{ f.fmt(t.mean) }}<small> °C</small></strong>
+          <span class="kpi-foot">mín. {{ f.fmt(t.min) }} · máx. {{ f.fmt(t.max) }} °C · {{ f.fmt(t.readings, 0) }} lecturas</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong><span class="kpi-foot">Sin lecturas en el periodo</span>
+        }
+      </article>
+      <article class="kpi">
+        <span class="kpi-label">Humedad promedio</span>
+        @if (scopeClimate().humidity; as h) {
+          <strong class="kpi-value">{{ f.fmt(h.mean, 0) }}<small> %</small></strong>
+          <span class="kpi-foot">mín. {{ f.fmt(h.min, 0) }} · máx. {{ f.fmt(h.max, 0) }} % · {{ f.fmt(h.readings, 0) }} lecturas</span>
+        } @else {
+          <strong class="kpi-value muted-value">—</strong><span class="kpi-foot">Sin lecturas en el periodo</span>
+        }
+      </article>
+    </section>
+
+    <section class="card">
+      @if (!climateDevices().length) {
+        <div class="empty-state small"><span class="material-icons-outlined">thermostat</span>
+          <p>No hay sensores de temperatura o humedad en {{ store.selectedZone() ? 'esta zona' : 'el edificio' }}.</p></div>
+      } @else {
+        <div class="card-head">
+          <div>
+            <h3>{{ climateDevice()?.name }}</h3>
+            <p class="muted">{{ climateDevice()?.location || 'Sin ubicación' }} · promedio por hora con la banda mínimo–máximo de cada hora.</p>
+          </div>
+          @if (climateDevices().length > 1) {
+            <div class="chips" role="group" aria-label="Sensor">
+              @for (device of climateDevices(); track device.deviceCode) {
+                <button type="button" class="chip" [class.active]="climateDevice()?.deviceCode === device.deviceCode"
+                        (click)="selectDevice(device.deviceCode)">{{ device.name }}</button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="climate-grid">
+          <div>
+            <div class="chart-title">
+              <span>Temperatura</span>
+              @if (climateSeries().temperatureStats; as s) {
+                <span class="stats">
+                  <span>prom. <b>{{ f.fmt(s.mean) }} °C</b></span>
+                  <span>mín. <b>{{ f.fmt(s.min) }}</b></span>
+                  <span>máx. <b>{{ f.fmt(s.max) }}</b></span>
+                  <span title="Desviación estándar de los promedios horarios">σ <b>{{ f.fmt(s.stdDev, 2) }}</b></span>
+                </span>
+              }
+            </div>
+            <app-iot-range-line-chart [points]="climateSeries().temperature" unit="°C" color="#8A0B80" label="Temperatura por hora" />
+          </div>
+          <div>
+            <div class="chart-title">
+              <span>Humedad relativa</span>
+              @if (climateSeries().humidityStats; as s) {
+                <span class="stats">
+                  <span>prom. <b>{{ f.fmt(s.mean) }} %</b></span>
+                  <span>mín. <b>{{ f.fmt(s.min) }}</b></span>
+                  <span>máx. <b>{{ f.fmt(s.max) }}</b></span>
+                  <span title="Desviación estándar de los promedios horarios">σ <b>{{ f.fmt(s.stdDev, 2) }}</b></span>
+                </span>
+              }
+            </div>
+            <app-iot-range-line-chart [points]="climateSeries().humidity" unit="%" color="#257de0" label="Humedad por hora" />
+          </div>
+        </div>
+
+        <div class="insights">
+          <div>
+            <span class="insight-label">Variación diaria media</span>
+            <strong>{{ climateSeries().temperatureStats?.dailyRange != null ? f.fmt(climateSeries().temperatureStats!.dailyRange) + ' °C' : '—' }}</strong>
+            <small>{{ climateSeries().temperatureStats?.dailyRange != null ? 'diferencia entre el máximo y el mínimo de cada día' : 'se necesitan al menos 2 horas con lecturas en un mismo día' }}</small>
+          </div>
+          <div>
+            <span class="insight-label">Momento más cálido</span>
+            <strong>{{ climateSeries().temperatureStats?.maxAt ? f.dateTime(climateSeries().temperatureStats!.maxAt!) : '—' }}</strong>
+            <small>{{ climateSeries().temperatureStats?.maxAt ? f.fmt(climateSeries().temperatureStats!.max) + ' °C' : 'se necesitan al menos 2 horas con lecturas' }}</small>
+          </div>
+          <div>
+            <span class="insight-label">Momento más frío</span>
+            <strong>{{ climateSeries().temperatureStats?.minAt ? f.dateTime(climateSeries().temperatureStats!.minAt!) : '—' }}</strong>
+            <small>{{ climateSeries().temperatureStats?.minAt ? f.fmt(climateSeries().temperatureStats!.min) + ' °C' : 'se necesitan al menos 2 horas con lecturas' }}</small>
+          </div>
+          <div>
+            <span class="insight-label">Temperatura ↔ humedad</span>
+            <strong>{{ f.correlationLabel(climateSeries().correlation) }}</strong>
+            <small>{{ climateSeries().correlation !== null ? 'correlación r = ' + f.fmt(climateSeries().correlation, 2) : 'se necesitan al menos 3 horas con ambas lecturas' }}</small>
+          </div>
+        </div>
+      }
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head"><div><h3>Alertas abiertas</h3><p class="muted">Incidentes sin cerrar (RAISED sin su CLEARED).</p></div></div>
+        <ul class="alert-list">
+          @for (episode of openEpisodes(); track episode.deviceCode + episode.kind) {
+            <li>
+              <span class="material-icons-outlined sev">error_outline</span>
+              <span class="grow">
+                <span class="cell-title">{{ f.alertLabel(episode.kind) }}</span>
+                <span class="cell-sub mono">{{ store.deviceByCode().get(episode.deviceCode)?.name ?? episode.deviceCode }}</span>
+              </span>
+              <span class="muted nowrap">abierta {{ f.ago(episode.raisedAt) }}</span>
+            </li>
+          } @empty {
+            <li class="ok-row"><span class="material-icons-outlined">check_circle</span> Sin alertas abiertas.</li>
+          }
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div><h3>Alertas del periodo por tipo</h3><p class="muted">Resolución media: <strong>{{ f.duration(mttr()) }}</strong></p></div>
+        </div>
+        @if (alertKinds().length) {
+          <ul class="hbars">
+            @for (kind of alertKinds(); track kind.key) {
+              <li>
+                <span class="hbar-label">{{ kind.label }}</span>
+                <span class="hbar-track"><span class="hbar" [style.width.%]="kind.share * 100"></span></span>
+                <span class="hbar-value">{{ kind.count }}</span>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="empty-state small"><span class="material-icons-outlined">notifications_none</span><p>No se registraron alertas en el periodo.</p></div>
+        }
+        @if (store.alertsTruncated()) {
+          <p class="note">Se analizan las {{ alertLimit }} alertas más recientes que devuelve el backend.</p>
+        }
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Dispositivos {{ store.selectedZone() ? 'de ' + store.selectedZone()!.label : 'del edificio' }}</h3>
+          <p class="muted">Estado del registro, última conexión y última lectura.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Dispositivo</th>@if (!store.selectedZone()) { <th>Zona</th> }<th>Tipo</th><th>Estado</th><th>Última conexión</th><th class="num">Temp.</th><th class="num">Humedad</th><th>Luces</th>@if (showOrigin()) { <th>Origen</th> }</tr>
+          </thead>
+          <tbody>
+            @for (device of devices(); track device.deviceCode) {
+              <tr class="clickable" (click)="device.measuresClimate && selectDevice(device.deviceCode)">
+                <td><span class="cell-title">{{ device.name }}</span><span class="cell-sub mono">{{ device.deviceCode }}@if (device.firmwareVersion) { · {{ device.firmwareVersion }} }</span></td>
+                @if (!store.selectedZone()) { <td>{{ device.location || 'Sin ubicación' }}</td> }
+                <td>{{ device.deviceType || '—' }}</td>
+                <td><span class="status" [attr.data-status]="device.status"><i></i>{{ f.statusLabel(device.status) }}</span></td>
+                <td class="muted nowrap">{{ f.ago(device.lastSeenAt) }}</td>
+                <td class="num">{{ device.temperature !== null ? f.fmt(device.temperature) + ' °C' : '—' }}</td>
+                <td class="num">{{ device.humidity !== null ? f.fmt(device.humidity, 0) + ' %' : '—' }}</td>
+                <td>
+                  @if (device.lightOn !== null) {
+                    <span class="light-state" [class.on]="device.lightOn" [class.off]="!device.lightOn">{{ device.lightOn ? 'Encendidas' : 'Apagadas' }}</span>
+                  } @else { <span class="muted">—</span> }
+                </td>
+                @if (showOrigin()) {
+                  <td>
+                    @if (f.originOf(device); as origin) {
+                      <span class="origin" [attr.data-origin]="origin">{{ f.originLabels[origin] }}</span>
+                    } @else { <span class="muted" title="El firmware no indica si es real o simulado">—</span> }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (!devices().length) {
+        <div class="empty-state small"><span class="material-icons-outlined">sensors_off</span><p>No hay dispositivos registrados{{ store.selectedZone() ? ' en esta zona' : '' }}.</p></div>
+      }
+    </section>
+
+    <p class="sources">Fuentes: IoT-Telemetry (/telemetry/devices, /readings, /alerts) e IoT-Access (/iot/devices). Estadísticas calculadas en el navegador con la hora local.</p>
+  }
+</section>
