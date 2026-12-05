@@ -25,4 +25,14 @@ export interface CommonArea {
   maxCapacity: number;
   bookingType: 'EXCLUSIVE' | 'SHARED';
   rules: CommonAreaRule | null;
+  /** Puerta IoT (ESP32) que controla el area; sus reservas reservan tambien la puerta. */
+  doorDeviceId?: number | null;
+}
+
+/** Puerta IoT que se puede vincular a un area (GET /iot/devices, tipo DOOR). */
+export interface DoorDevice {
+  id: number;
+  name: string;
+  location: string | null;
+  deviceType: string;
 }
